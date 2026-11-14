@@ -19,17 +19,28 @@ final class StoneNetwork {
             context.server().execute(() -> handle(context.player(), payload.value()));
         });
     }
-    static void open(ServerPlayer player, BlockPos pos) {
+    static void open(ServerPlayer player, BlockPos pos) { open(player, pos, false, 0); }
+    private static void open(ServerPlayer player, BlockPos pos, boolean plaza, int requestedPage) {
         var source = StoneActions.source(player, pos);
         if (source == null) return;
         var registry = StoneStorage.get(player.serverLevel().getServer());
+        var stones = (plaza ? registry.publicStones().stream().filter(s -> !s.owner().equals(player.getUUID()))
+                            : registry.personal(player.getUUID()).stream())
+                .filter(s -> !s.id().equals(source.id())).toList();
+        int pageSize = 5;
+        int pages = Math.max(1, (stones.size() + pageSize - 1) / pageSize);
+        int page = Math.max(0, Math.min(requestedPage, pages - 1));
+        int from = page * pageSize;
+        int to = Math.min(stones.size(), from + pageSize);
         JsonObject root = new JsonObject();
         root.addProperty("x", pos.getX()); root.addProperty("y", pos.getY()); root.addProperty("z", pos.getZ());
         root.addProperty("owner", source.owner().equals(player.getUUID()));
         root.addProperty("shared", source.shared());
         root.addProperty("moderator", player.hasPermissions(2));
-        root.add("personal", entries(registry.personal(player.getUUID()).stream().filter(s -> !s.id().equals(source.id())).limit(100).toList()));
-        root.add("public", entries(registry.publicStones().stream().filter(s -> !s.owner().equals(player.getUUID())).filter(s -> !s.id().equals(source.id())).limit(100).toList()));
+        root.addProperty("plaza", plaza);
+        root.addProperty("page", page);
+        root.addProperty("pages", pages);
+        root.add("entries", entries(stones.subList(from, to)));
         ServerPlayNetworking.send(player, new StonePackets.Menu(root.toString()));
     }
     private static JsonArray entries(java.util.List<StoneRegistry.Stone> stones) {
@@ -67,6 +78,11 @@ final class StoneNetwork {
                         player.displayClientMessage(Component.literal("已从共享广场下架。"), false);
                         open(player, source);
                     }
+                }
+                case "page" -> {
+                    String[] pageParts = parts[4].split(":", -1);
+                    if (pageParts.length != 2 || !(pageParts[0].equals("public") || pageParts[0].equals("personal"))) return;
+                    open(player, source, pageParts[0].equals("public"), Integer.parseInt(pageParts[1]));
                 }
                 case "refresh" -> open(player, source);
                 default -> { }
