@@ -1,8 +1,7 @@
 name: Fabric environment check
 on:
   push:
-    paths:
-      - '.github/workflows/environment-check.yml'
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
