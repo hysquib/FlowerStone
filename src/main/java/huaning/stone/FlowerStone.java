@@ -43,9 +43,10 @@ public final class FlowerStone implements ModInitializer {
             if (registry.personal(player.getUUID()).stream().noneMatch(s -> s.id().equals(idValue))) {
                 registry.activate(player.getUUID(), idValue);
                 StoneStorage.save(serverWorld.getServer());
+                MagicEffects.burst(serverWorld, hit.getBlockPos());
                 player.displayClientMessage(Component.literal("✦ 已激活魔法石：" + stone.get().name()), true);
             } else {
-                player.displayClientMessage(Component.literal("✦ 魔法石已激活，传送界面开发中"), true);
+                player.displayClientMessage(Component.literal("✦ 魔法石已激活"), true);
             }
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) StoneNetwork.open(serverPlayer, hit.getBlockPos());
             return InteractionResult.SUCCESS;
