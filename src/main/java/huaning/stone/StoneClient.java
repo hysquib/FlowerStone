@@ -41,9 +41,12 @@ public final class StoneClient implements ClientModInitializer {
                 JsonObject item = list.get(index).getAsJsonObject();
                 String label = item.get("name").getAsString() + "  (" + item.get("x").getAsInt() + ", " + item.get("z").getAsInt() + ")";
                 String id = item.get("id").getAsString();
-                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label, 250)), b -> {
+                boolean canUnlist = plaza && data.get("moderator").getAsBoolean();
+                int rowY = top+50+i*23;
+                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label, canUnlist ? 190 : 250)), b -> {
                     send("travel", id); Minecraft.getInstance().setScreen(null);
-                }).bounds(left, top+50+i*23, 280, 20).build());
+                }).bounds(left, rowY, canUnlist ? 215 : 280, 20).build());
+                if (canUnlist) addRenderableWidget(Button.builder(Component.literal("下架"), b -> send("unlist", id)).bounds(left+220, rowY, 60, 20).build());
             }
             int foot = Math.min(height - 45, top + 50 + perPage*23 + 2);
             addRenderableWidget(Button.builder(Component.literal("‹"), b -> { page = Math.max(0, page-1); init(); }).bounds(left, foot, 45, 20).build());
