@@ -27,6 +27,7 @@ final class StoneNetwork {
         root.addProperty("x", pos.getX()); root.addProperty("y", pos.getY()); root.addProperty("z", pos.getZ());
         root.addProperty("owner", source.owner().equals(player.getUUID()));
         root.addProperty("shared", source.shared());
+        root.addProperty("moderator", player.hasPermissions(2));
         root.add("personal", entries(registry.personal(player.getUUID()).stream().filter(s -> !s.id().equals(source.id())).limit(100).toList()));
         root.add("public", entries(registry.publicStones().stream().filter(s -> !s.owner().equals(player.getUUID())).filter(s -> !s.id().equals(source.id())).limit(100).toList()));
         ServerPlayNetworking.send(player, new StonePackets.Menu(root.toString()));
@@ -60,6 +61,12 @@ final class StoneNetwork {
                 case "share" -> {
                     if (!parts[4].equals("true") && !parts[4].equals("false")) return;
                     if (StoneActions.setShared(player, source, Boolean.parseBoolean(parts[4]))) open(player, source);
+                }
+                case "unlist" -> {
+                    if (StoneActions.unlist(player, source, UUID.fromString(parts[4]))) {
+                        player.displayClientMessage(Component.literal("已从共享广场下架。"), false);
+                        open(player, source);
+                    }
                 }
                 case "refresh" -> open(player, source);
                 default -> { }
