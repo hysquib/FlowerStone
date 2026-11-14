@@ -1,0 +1,20 @@
+package huaning.stone;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import io.netty.buffer.ByteBuf;
+
+public final class StonePackets {
+    private StonePackets() {}
+    public record Menu(String json) implements CustomPacketPayload {
+        public static final Type<Menu> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("flowerstone", "menu"));
+        public static final StreamCodec<ByteBuf, Menu> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Menu::json, Menu::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+    public record Action(String value) implements CustomPacketPayload {
+        public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("flowerstone", "action"));
+        public static final StreamCodec<ByteBuf, Action> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Action::value, Action::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+}
