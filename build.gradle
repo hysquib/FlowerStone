@@ -14,4 +14,5 @@ tasks.withType(JavaCompile).configureEach { options.release = 21; options.encodi
 java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
 tasks.register('registryTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneRegistryTest' }
 tasks.register('persistenceTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'FlowerPersistenceTest' }
-check.dependsOn registryTest, persistenceTest
+tasks.register('snapshotTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneSnapshotStoreTest'; jvmArgs '-Djava.awt.headless=true' }
+check.dependsOn registryTest, persistenceTest, snapshotTest
