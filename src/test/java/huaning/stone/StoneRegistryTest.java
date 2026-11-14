@@ -10,7 +10,16 @@ public final class StoneRegistryTest {
   r.setShared(owner,s.id(),false); check(!r.mayTravelTo(visitor,s.id()));
   r.activate(visitor,s.id()); check(r.mayTravelTo(visitor,s.id())); r.remove(owner,s.id());
   check(!r.mayTravelTo(visitor,s.id())); check(r.personal(visitor).isEmpty());
-  System.out.println("StoneRegistry: 8 checks passed");
+  var loc = new StoneRegistry.Location("minecraft:the_nether", 5, 70, -12);
+  var stone2 = r.register(owner, "地狱门", loc);
+  check(r.find(stone2.id()).orElseThrow().equals(stone2));
+  check(r.at(loc).orElseThrow().equals(stone2));
+  r.activate(visitor, stone2.id());
+  check(r.removeAt(loc));
+  check(r.find(stone2.id()).isEmpty() && r.at(loc).isEmpty());
+  check(!r.mayTravelTo(visitor, stone2.id()) && r.personal(visitor).isEmpty());
+  check(!r.removeAt(loc));
+  System.out.println("StoneRegistry permission, location and deletion checks passed");
  }
  private static void check(boolean ok) { if(!ok) throw new AssertionError(); }
 }
