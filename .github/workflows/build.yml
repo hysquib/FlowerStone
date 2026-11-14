@@ -20,3 +20,9 @@ jobs:
           gradle-version: '8.10.2'
       - name: Build and run standalone tests
         run: gradle build --no-daemon --stacktrace
+      - name: Save development build for later verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: flowerstone-unverified-development
+          path: build/libs/*.jar
+          retention-days: 3
