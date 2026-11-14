@@ -1,8 +1,5 @@
 name: Minecraft development client smoke test
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/client-smoke.yml'
   workflow_dispatch:
 permissions:
   contents: read
