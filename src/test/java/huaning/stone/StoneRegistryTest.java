@@ -15,6 +15,10 @@ public final class StoneRegistryTest {
   check(r.find(stone2.id()).orElseThrow().equals(stone2));
   check(r.at(loc).orElseThrow().equals(stone2));
   r.activate(visitor, stone2.id());
+  r.setShared(owner, stone2.id(), true);
+  r.removeFromPublic(stone2.id());
+  check(!r.find(stone2.id()).orElseThrow().shared());
+  check(r.mayTravelTo(visitor, stone2.id()));
   check(r.removeAt(loc));
   check(r.find(stone2.id()).isEmpty() && r.at(loc).isEmpty());
   check(!r.mayTravelTo(visitor, stone2.id()) && r.personal(visitor).isEmpty());
