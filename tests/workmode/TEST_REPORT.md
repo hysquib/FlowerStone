@@ -2,7 +2,7 @@
 
 - 被测构建：源码提交 35115ce60f14f9220e234f925c007fd71cf3debc；Mod JAR SHA-256：831d8fa3da92401608104e6081117c5a93d30dc97872aa46f150ed95d8765950。
 - 服务器：Taiyitist 1.21.1-90b0060e；服务端 JAR SHA-256：c430c49ee2b9c22b16c0bb8588bf9dc36df982062811d151a433a107ce276121；Fabric API 0.116.1+1.21.1；Java 21。
-- 服务端在工作模式的临时目录，绑定 127.0.0.1，临时测试世界使用 offline-mode=false（即关闭在线认证），两个离线测试玩家 FlowerTestA、FlowerTestB。正式服务器、认证设置和存档没有参与。
+- 服务端在工作模式的临时目录，绑定 127.0.0.1，临时测试世界使用 online-mode=false（即关闭在线认证），两个离线测试玩家 FlowerTestA、FlowerTestB。正式服务器、认证设置和存档没有参与。
 - Node 24.22.1，mineflayer 4.33.0、minecraft-data 3.119.0；细节由 package-lock.json 固定。
 
 ## 实际断言通过
