@@ -33,6 +33,18 @@ public final class StoneRegistry {
         Stone s = requireStone(id); requireOwner(actor, s); stones.remove(id);
         activations.values().forEach(ids -> ids.remove(id));
     }
+    public synchronized Optional<Stone> at(Location location) {
+        return stones.values().stream().filter(s -> s.location().equals(location)).findFirst();
+    }
+    /** Called by server block lifecycle, including explosions; clears stale activations. */
+    public synchronized boolean removeAt(Location location) {
+        var stone = at(location);
+        if (stone.isEmpty()) return false;
+        UUID id = stone.get().id();
+        stones.remove(id);
+        activations.values().forEach(ids -> ids.remove(id));
+        return true;
+    }
     public synchronized List<Stone> personal(UUID player) {
         Set<UUID> ids = activations.getOrDefault(player, Set.of());
         return stones.values().stream().filter(s -> ids.contains(s.id())).toList();
