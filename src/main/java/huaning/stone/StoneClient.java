@@ -1,0 +1,66 @@
+package huaning.stone;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+public final class StoneClient implements ClientModInitializer {
+    @Override public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(StonePackets.Menu.TYPE, (payload, context) ->
+            context.client().execute(() -> {
+                try { context.client().setScreen(new StoneScreen(JsonParser.parseString(payload.json()).getAsJsonObject())); }
+                catch (RuntimeException ignored) { }
+            }));
+    }
+    private static final class StoneScreen extends Screen {
+        private final JsonObject data;
+        private boolean plaza;
+        private int page;
+        StoneScreen(JsonObject data) { super(Component.literal("✦ 花柠魔法石 ✦")); this.data = data; }
+        private String coords() { return data.get("x").getAsInt()+"|"+data.get("y").getAsInt()+"|"+data.get("z").getAsInt(); }
+        private void send(String action, String value) { ClientPlayNetworking.send(new StonePackets.Action(action+"|"+coords()+"|"+value)); }
+        @Override protected void init() {
+            clearWidgets();
+            int left = Math.max(4, (width - 280) / 2), top = Math.max(6, (height - 210) / 2);
+            addRenderableWidget(Button.builder(Component.literal("我的传送点"), b -> { plaza = false; page = 0; init(); }).bounds(left, top+25, 135, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("共享传送广场"), b -> { plaza = true; page = 0; init(); }).bounds(left+140, top+25, 140, 20).build());
+            JsonArray list = data.getAsJsonArray(plaza ? "public" : "personal");
+            int perPage = Math.max(1, Math.min(5, (height - top - 112) / 23));
+            int pages = Math.max(1, (list.size() + perPage - 1) / perPage);
+            page = Math.min(page, pages - 1);
+            for (int i = 0; i < perPage; i++) {
+                int index = page * perPage + i;
+                if (index >= list.size()) break;
+                JsonObject item = list.get(index).getAsJsonObject();
+                String label = item.get("name").getAsString() + "  (" + item.get("x").getAsInt() + ", " + item.get("z").getAsInt() + ")";
+                String id = item.get("id").getAsString();
+                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label, 250)), b -> {
+                    send("travel", id); Minecraft.getInstance().setScreen(null);
+                }).bounds(left, top+50+i*23, 280, 20).build());
+            }
+            int foot = Math.min(height - 45, top + 50 + perPage*23 + 2);
+            addRenderableWidget(Button.builder(Component.literal("‹"), b -> { page = Math.max(0, page-1); init(); }).bounds(left, foot, 45, 20).build());
+            addRenderableWidget(Button.builder(Component.literal((page+1)+" / "+pages), b -> {}).bounds(left+50, foot, 80, 20).build()).active = false;
+            addRenderableWidget(Button.builder(Component.literal("›"), b -> { page = Math.min(pages-1, page+1); init(); }).bounds(left+135, foot, 45, 20).build());
+            if (data.get("owner").getAsBoolean()) {
+                boolean shared = data.get("shared").getAsBoolean();
+                addRenderableWidget(Button.builder(Component.literal(shared ? "共享：开" : "共享：关"), b -> send("share", Boolean.toString(!shared))).bounds(left+185, foot, 95, 20).build());
+            }
+            addRenderableWidget(Button.builder(Component.literal("关闭"), b -> onClose()).bounds(left+90, Math.min(height-22, foot+23), 100, 20).build());
+        }
+        @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            g.fill(0, 0, width, height, 0xE5120923);
+            int left = Math.max(4, (width-280)/2), top = Math.max(6, (height-210)/2);
+            g.drawCenteredString(font, title, left+140, top+9, 0xE8C66A);
+            super.render(g, mouseX, mouseY, partialTick);
+        }
+        @Override public boolean isPauseScreen() { return false; }
+    }
+}
