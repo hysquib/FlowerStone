@@ -24,6 +24,8 @@ jobs:
           command -v xvfb-run
           command -v timeout
       - name: Start Fabric development client
+        env:
+          ALSOFT_DRIVERS: 'null'
         run: |
           set +e
           timeout 240s xvfb-run -a gradle runClient --no-daemon --console=plain > client-startup.log 2>&1
