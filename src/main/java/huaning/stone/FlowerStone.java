@@ -1,27 +1,53 @@
 package huaning.stone;
+
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.core.Registry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 public final class FlowerStone implements ModInitializer {
-  public static final String MOD_ID = "flowerstone";
-  public static final Block MAGIC_STONE = new Block(BlockBehaviour.Properties.of().strength(2.0f, 6.0f).lightLevel(state -> 5));
-  private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-  @Override public void onInitialize() {
-    var id = ResourceLocation.fromNamespaceAndPath(MOD_ID, "magic_stone");
-    Registry.register(BuiltInRegistries.BLOCK, id, MAGIC_STONE);
-    Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(MAGIC_STONE, new Item.Properties()));
-    ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(MAGIC_STONE));
-    LOGGER.info("FlowerStone development build: gameplay features are incomplete");
-  }
+    public static final String MOD_ID = "flowerstone";
+    public static final Block MAGIC_STONE = new MagicStoneBlock(BlockBehaviour.Properties.of().strength(2.0f, 6.0f).lightLevel(state -> 5));
+    private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    @Override public void onInitialize() {
+        var id = ResourceLocation.fromNamespaceAndPath(MOD_ID, "magic_stone");
+        Registry.register(BuiltInRegistries.BLOCK, id, MAGIC_STONE);
+        Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(MAGIC_STONE, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(MAGIC_STONE));
+        ServerLifecycleEvents.SERVER_STARTING.register(StoneStorage::start);
+        ServerLifecycleEvents.SERVER_STOPPING.register(StoneStorage::stop);
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (!world.getBlockState(hit.getBlockPos()).is(MAGIC_STONE) || player.isSpectator()) return InteractionResult.PASS;
+            if (!(world instanceof ServerLevel serverWorld)) return InteractionResult.SUCCESS;
+            var registry = StoneStorage.get(serverWorld.getServer());
+            var stone = registry.at(StoneStorage.location(serverWorld, hit.getBlockPos()));
+            if (stone.isEmpty()) {
+                player.displayClientMessage(Component.literal("这块魔法石没有主人信息，无法激活。"), true);
+                return InteractionResult.SUCCESS;
+            }
+            var idValue = stone.get().id();
+            if (registry.personal(player.getUUID()).stream().noneMatch(s -> s.id().equals(idValue))) {
+                registry.activate(player.getUUID(), idValue);
+                StoneStorage.save(serverWorld.getServer());
+                player.displayClientMessage(Component.literal("✦ 已激活魔法石：" + stone.get().name()), true);
+            } else {
+                player.displayClientMessage(Component.literal("✦ 魔法石已激活，传送界面开发中"), true);
+            }
+            return InteractionResult.SUCCESS;
+        });
+        LOGGER.info("FlowerStone development build: teleport and screens are not yet implemented");
+    }
 }
