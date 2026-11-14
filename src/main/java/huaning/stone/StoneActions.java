@@ -18,7 +18,7 @@ final class StoneActions {
     private static final WeakHashMap<ServerPlayer, Integer> LAST_TRAVEL = new WeakHashMap<>();
     private StoneActions() {}
 
-    private static StoneRegistry.Stone source(ServerPlayer player, BlockPos pos) {
+    static StoneRegistry.Stone source(ServerPlayer player, BlockPos pos) {
         ServerLevel world = player.serverLevel();
         if (!player.isAlive() || player.isSpectator() || player.isPassenger()
                 || player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > MAX_USE_DISTANCE_SQUARED
