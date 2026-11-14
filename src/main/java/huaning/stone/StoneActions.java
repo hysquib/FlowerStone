@@ -35,6 +35,18 @@ final class StoneActions {
         return true;
     }
 
+    /** A moderator can unlist, not delete or take ownership of, a public stone. */
+    static boolean unlist(ServerPlayer player, BlockPos pos, UUID targetId) {
+        if (!player.hasPermissions(2) || source(player, pos) == null) return false;
+        var server = player.serverLevel().getServer();
+        var registry = StoneStorage.get(server);
+        var target = registry.find(targetId).orElse(null);
+        if (target == null || !target.shared()) return false;
+        registry.removeFromPublic(targetId);
+        StoneStorage.save(server);
+        return true;
+    }
+
     static String travel(ServerPlayer player, BlockPos sourcePos, UUID targetId) {
         var src = source(player, sourcePos);
         if (src == null) return "请靠近已放置的魔法石。";
