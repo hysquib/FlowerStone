@@ -56,8 +56,11 @@ final class StoneActions {
                 || !destination.isEmptyBlock(pos.above()) || !destination.isEmptyBlock(pos.above(2))) {
             return "目标魔法石已损坏或上方空间不足。";
         }
+        ServerLevel origin = player.serverLevel();
         if (!player.teleportTo(destination, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 Set.of(), player.getYRot(), player.getXRot())) return "传送失败。";
+        MagicEffects.burst(origin, sourcePos);
+        MagicEffects.burst(destination, pos);
         LAST_TRAVEL.put(player, player.tickCount);
         return "✦ 已传送到 " + target.name();
     }
