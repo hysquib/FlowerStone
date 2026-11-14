@@ -1,9 +1,12 @@
 name: Taiyitist isolated startup diagnostic
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/taiyitist-diagnostic.yml'
   workflow_dispatch:
+    inputs:
+      accept_eula:
+        description: 'I accept the Minecraft EULA for this isolated test'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,7 +32,10 @@ jobs:
           curl -fLsS --retry 2 -o /tmp/flowerstone-test-server/mods/fabric-api.jar 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.1+1.21.1/fabric-api-0.116.1+1.21.1.jar'
           cp build/libs/flowerstone-0.1.0-dev.jar /tmp/flowerstone-test-server/mods/flowerstone.jar
       - name: Start isolated server and test block registration
+        env:
+          ACCEPT_EULA: ${{ inputs.accept_eula }}
         run: |
+          if [ "$ACCEPT_EULA" != "true" ]; then echo 'Minecraft EULA consent required'; exit 1; fi
           cd /tmp/flowerstone-test-server
           printf 'eula=true\n' > eula.txt
           printf 'server-ip=127.0.0.1\nview-distance=3\nsimulation-distance=3\nmax-players=2\n' > server.properties
