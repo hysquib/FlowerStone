@@ -1,0 +1,64 @@
+package huaning.stone;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+/** Server-authoritative actions. No client-supplied destination coordinates are trusted. */
+final class StoneActions {
+    private static final double MAX_USE_DISTANCE_SQUARED = 64.0;
+    private static final int COOLDOWN_TICKS = 40;
+    private static final WeakHashMap<ServerPlayer, Integer> LAST_TRAVEL = new WeakHashMap<>();
+    private StoneActions() {}
+
+    private static StoneRegistry.Stone source(ServerPlayer player, BlockPos pos) {
+        ServerLevel world = player.serverLevel();
+        if (!player.isAlive() || player.isSpectator() || player.isPassenger()
+                || player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > MAX_USE_DISTANCE_SQUARED
+                || !world.getBlockState(pos).is(FlowerStone.MAGIC_STONE)) return null;
+        return StoneStorage.get(world.getServer()).at(StoneStorage.location(world, pos)).orElse(null);
+    }
+
+    static boolean setShared(ServerPlayer player, BlockPos pos, boolean shared) {
+        var src = source(player, pos);
+        if (src == null || !src.owner().equals(player.getUUID())) return false;
+        var registry = StoneStorage.get(player.serverLevel().getServer());
+        registry.setShared(player.getUUID(), src.id(), shared);
+        StoneStorage.save(player.serverLevel().getServer());
+        return true;
+    }
+
+    static String travel(ServerPlayer player, BlockPos sourcePos, UUID targetId) {
+        var src = source(player, sourcePos);
+        if (src == null) return "请靠近已放置的魔法石。";
+        var server = player.serverLevel().getServer();
+        var registry = StoneStorage.get(server);
+        if (!registry.mayTravelTo(player.getUUID(), targetId)) return "目标不存在或你没有传送权限。";
+        var target = registry.find(targetId).orElse(null);
+        if (target == null || target.id().equals(src.id())) return "请选择另一块有效的魔法石。";
+        Integer previous = LAST_TRAVEL.get(player);
+        if (previous != null && player.tickCount - previous < COOLDOWN_TICKS) return "魔力正在恢复，请稍后再试。";
+        ResourceLocation dim = ResourceLocation.tryParse(target.location().dimension());
+        if (dim == null) return "目标维度无效。";
+        ServerLevel destination = server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
+        if (destination == null) return "目标维度不可用。";
+        var location = target.location();
+        BlockPos pos = new BlockPos(location.x(), location.y(), location.z());
+        if (!destination.isInWorldBounds(pos) || !destination.getWorldBorder().isWithinBounds(pos)
+                || !destination.getBlockState(pos).is(FlowerStone.MAGIC_STONE)
+                || !destination.isEmptyBlock(pos.above()) || !destination.isEmptyBlock(pos.above(2))) {
+            return "目标魔法石已损坏或上方空间不足。";
+        }
+        if (!player.teleportTo(destination, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                Set.of(), player.getYRot(), player.getXRot())) return "传送失败。";
+        LAST_TRAVEL.put(player, player.tickCount);
+        return "✦ 已传送到 " + target.name();
+    }
+}
