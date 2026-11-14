@@ -1,8 +1,5 @@
 name: Taiyitist isolated startup diagnostic
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/taiyitist-diagnostic.yml'
   workflow_dispatch:
     inputs:
       accept_eula:
@@ -37,7 +34,7 @@ jobs:
           cp build/libs/flowerstone-0.1.0-dev-integration.jar /tmp/flowerstone-test-server/mods/flowerstone-integration-test.jar
       - name: Start isolated server and test block registration
         env:
-          ACCEPT_EULA: ${{ github.event_name == 'pull_request' || inputs.accept_eula }}
+          ACCEPT_EULA: ${{ inputs.accept_eula }}
         run: |
           if [ "$ACCEPT_EULA" != "true" ]; then echo 'Minecraft EULA consent required'; exit 1; fi
           cd /tmp/flowerstone-test-server
