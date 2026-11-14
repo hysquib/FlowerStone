@@ -1,0 +1,47 @@
+name: Taiyitist isolated startup diagnostic
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/taiyitist-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  startup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build development mod
+        run: gradle build --no-daemon --console=plain
+      - name: Prepare isolated server files
+        run: |
+          mkdir -p /tmp/flowerstone-test-server/mods
+          curl -fLsS --retry 2 -o /tmp/flowerstone-test-server/taiyitist.jar https://github.com/Teneted/Taiyitist/releases/download/1.21.1-release/taiyitist-server-1.21.1-90b0060e.jar
+          echo 'c430c49ee2b9c22b16c0bb8588bf9dc36df982062811d151a433a107ce276121  /tmp/flowerstone-test-server/taiyitist.jar' | sha256sum -c
+          curl -fLsS --retry 2 -o /tmp/flowerstone-test-server/mods/fabric-api.jar 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.1+1.21.1/fabric-api-0.116.1+1.21.1.jar'
+          cp build/libs/flowerstone-0.1.0-dev.jar /tmp/flowerstone-test-server/mods/flowerstone.jar
+      - name: Observe startup without accepting server EULA
+        run: |
+          cd /tmp/flowerstone-test-server
+          set +e
+          timeout 240s java -Xmx2G -jar taiyitist.jar nogui > "$GITHUB_WORKSPACE/taiyitist-startup.log" 2>&1
+          result=$?
+          echo "Diagnostic process exit: $result"
+          tail -100 "$GITHUB_WORKSPACE/taiyitist-startup.log"
+          exit 0
+      - name: Retain diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: taiyitist-startup-diagnostic
+          path: taiyitist-startup.log
+          if-no-files-found: ignore
+          retention-days: 3
