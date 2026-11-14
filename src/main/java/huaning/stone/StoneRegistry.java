@@ -29,6 +29,11 @@ public final class StoneRegistry {
         Stone s = requireStone(id); requireOwner(actor, s);
         stones.put(id, new Stone(s.id(), s.owner(), s.name(), s.location(), shared));
     }
+    /** Caller must verify moderator permissions on the server before invoking this method. */
+    synchronized void removeFromPublic(UUID id) {
+        Stone s = requireStone(id);
+        stones.put(id, new Stone(s.id(), s.owner(), s.name(), s.location(), false));
+    }
     public synchronized void remove(UUID actor, UUID id) {
         Stone s = requireStone(id); requireOwner(actor, s); stones.remove(id);
         activations.values().forEach(ids -> ids.remove(id));
