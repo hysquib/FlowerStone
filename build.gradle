@@ -16,3 +16,16 @@ tasks.register('registryTest', JavaExec) { dependsOn testClasses; classpath = so
 tasks.register('persistenceTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'FlowerPersistenceTest' }
 tasks.register('snapshotTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneSnapshotStoreTest'; jvmArgs '-Djava.awt.headless=true' }
 check.dependsOn registryTest, persistenceTest, snapshotTest
+
+tasks.register('integrationDevJar', Jar) {
+    dependsOn testClasses
+    archiveClassifier = 'integration-dev'
+    from(sourceSets.test.output) { include 'huaning/stone/IntegrationTestEntrypoint.class' }
+    from('.github/test-mod') { include 'fabric.mod.json' }
+}
+tasks.register('remapIntegrationTestJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn integrationDevJar
+    inputFile = tasks.named('integrationDevJar').flatMap { it.archiveFile }
+    archiveClassifier = 'integration'
+    addNestedDependencies = false
+}
