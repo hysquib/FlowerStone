@@ -33,6 +33,7 @@ public final class StoneRegistry {
         Stone s = requireStone(id); requireOwner(actor, s); stones.remove(id);
         activations.values().forEach(ids -> ids.remove(id));
     }
+    public synchronized Optional<Stone> find(UUID id) { return Optional.ofNullable(stones.get(id)); }
     public synchronized Optional<Stone> at(Location location) {
         return stones.values().stream().filter(s -> s.location().equals(location)).findFirst();
     }
