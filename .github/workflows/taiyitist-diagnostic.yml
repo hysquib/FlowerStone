@@ -44,6 +44,8 @@ jobs:
             sleep 2
           done
           if [ "$ready" = 1 ]; then
+            echo 'forceload add 0 0' >&3
+            sleep 12
             echo 'setblock 0 120 0 flowerstone:magic_stone' >&3
             echo 'execute if block 0 120 0 flowerstone:magic_stone run say FLOWERSTONE_BLOCK_VERIFIED' >&3
             sleep 5
