@@ -1,0 +1,104 @@
+package huaning.stone;
+import java.util.*;
+import java.io.*;
+import java.nio.file.*;
+
+/** In-memory domain model only; storage and game integration are not implemented. */
+public final class StoneRegistry {
+    public record Location(String dimension, int x, int y, int z) {
+        public Location { Objects.requireNonNull(dimension); }
+    }
+    public record Stone(UUID id, UUID owner, String name, Location location, boolean shared) {
+        public Stone { Objects.requireNonNull(id); Objects.requireNonNull(owner); Objects.requireNonNull(name); Objects.requireNonNull(location); }
+    }
+    private final Map<UUID, Stone> stones = new LinkedHashMap<>();
+    private final Map<UUID, Set<UUID>> activations = new HashMap<>();
+    public synchronized Stone register(UUID owner, String name, Location location) {
+        Objects.requireNonNull(owner); Objects.requireNonNull(name); Objects.requireNonNull(location);
+        String clean = name.strip();
+        if (clean.isEmpty() || clean.codePointCount(0, clean.length()) > 32) throw new IllegalArgumentException("name must be 1-32 characters");
+        if (stones.values().stream().anyMatch(s -> s.location().equals(location))) throw new IllegalArgumentException("location occupied");
+        Stone s = new Stone(UUID.randomUUID(), owner, clean, location, false);
+        stones.put(s.id(), s); activate(owner, s.id()); return s;
+    }
+    public synchronized void activate(UUID player, UUID id) {
+        Objects.requireNonNull(player); requireStone(id);
+        activations.computeIfAbsent(player, key -> new HashSet<>()).add(id);
+    }
+    public synchronized void setShared(UUID actor, UUID id, boolean shared) {
+        Stone s = requireStone(id); requireOwner(actor, s);
+        stones.put(id, new Stone(s.id(), s.owner(), s.name(), s.location(), shared));
+    }
+    public synchronized void remove(UUID actor, UUID id) {
+        Stone s = requireStone(id); requireOwner(actor, s); stones.remove(id);
+        activations.values().forEach(ids -> ids.remove(id));
+    }
+    public synchronized List<Stone> personal(UUID player) {
+        Set<UUID> ids = activations.getOrDefault(player, Set.of());
+        return stones.values().stream().filter(s -> ids.contains(s.id())).toList();
+    }
+    public synchronized List<Stone> publicStones() { return stones.values().stream().filter(Stone::shared).toList(); }
+    /** Recheck at teleport time, not just when a menu was opened. */
+    public synchronized boolean mayTravelTo(UUID player, UUID id) {
+        Stone s = stones.get(id);
+        return s != null && (s.shared() || activations.getOrDefault(player, Set.of()).contains(id));
+    }
+    /** Persist snapshots only; the Minecraft integration is responsible for save scheduling. */
+    public synchronized void save(Path file) throws IOException {
+        Path absolute = file.toAbsolutePath();
+        Path parent = absolute.getParent();
+        Files.createDirectories(parent);
+        Path tmp = Files.createTempFile(parent, "flowerstone-", ".tmp");
+        try {
+            try (FileOutputStream stream = new FileOutputStream(tmp.toFile());
+                 DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream))) {
+                out.writeInt(0x464C5354); out.writeInt(1); out.writeInt(stones.size());
+                for (Stone s : stones.values()) {
+                    out.writeUTF(s.id().toString()); out.writeUTF(s.owner().toString());
+                    out.writeUTF(s.name()); out.writeUTF(s.location().dimension());
+                    out.writeInt(s.location().x()); out.writeInt(s.location().y()); out.writeInt(s.location().z()); out.writeBoolean(s.shared());
+                }
+                out.writeInt(activations.size());
+                for (var entry : activations.entrySet()) {
+                    out.writeUTF(entry.getKey().toString()); out.writeInt(entry.getValue().size());
+                    for (UUID id : entry.getValue()) out.writeUTF(id.toString());
+                }
+                out.flush(); stream.getFD().sync();
+            }
+            try { Files.move(tmp, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException ex) { Files.move(tmp, absolute, StandardCopyOption.REPLACE_EXISTING); }
+        } finally { Files.deleteIfExists(tmp); }
+    }
+    public static StoneRegistry load(Path file) throws IOException {
+        StoneRegistry r = new StoneRegistry();
+        if (!Files.exists(file)) return r;
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
+            if (in.readInt() != 0x464C5354 || in.readInt() != 1) throw new IOException("unsupported registry format");
+            int count = readCount(in);
+            Set<Location> occupied = new HashSet<>();
+            for (int i=0; i<count; i++) {
+                UUID id = UUID.fromString(in.readUTF()), owner = UUID.fromString(in.readUTF());
+                String name = in.readUTF(), dim = in.readUTF();
+                Location location = new Location(dim, in.readInt(), in.readInt(), in.readInt());
+                Stone stone = new Stone(id, owner, name, location, in.readBoolean());
+                if (name.isBlank() || name.codePointCount(0,name.length()) > 32 || !occupied.add(location) || r.stones.putIfAbsent(id,stone) != null)
+                    throw new IOException("invalid or duplicate stone");
+            }
+            int players = readCount(in);
+            for (int i=0; i<players; i++) {
+                UUID player = UUID.fromString(in.readUTF()); int n = readCount(in);
+                if (r.activations.containsKey(player)) throw new IOException("duplicate player");
+                Set<UUID> ids = new HashSet<>();
+                for (int j=0; j<n; j++) { UUID id = UUID.fromString(in.readUTF()); if (!r.stones.containsKey(id) || !ids.add(id)) throw new IOException("invalid activation"); }
+                r.activations.put(player, ids);
+            }
+            if (in.read() != -1) throw new IOException("trailing data");
+            return r;
+        } catch (IllegalArgumentException ex) { throw new IOException("invalid registry data",ex); }
+    }
+    private static int readCount(DataInputStream in) throws IOException {
+        int n=in.readInt(); if(n<0 || n>100000) throw new IOException("invalid count"); return n;
+    }
+    private Stone requireStone(UUID id) { Stone s = stones.get(Objects.requireNonNull(id)); if (s == null) throw new NoSuchElementException("stone not found"); return s; }
+    private static void requireOwner(UUID actor, Stone s) { if (!s.owner().equals(actor)) throw new SecurityException("owner only"); }
+}
