@@ -15,9 +15,12 @@ public final class StoneClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         AtlasScreen.register();
         RitualOverlay.init();
+        PlacesClient.init(); Navigation.init();
         ClientPlayNetworking.registerGlobalReceiver(StonePackets.Menu.TYPE, (payload, context) ->
             context.client().execute(() -> {
-                try { context.client().setScreen(new StoneScreen(JsonParser.parseString(payload.json()).getAsJsonObject())); }
+                try { var menu=JsonParser.parseString(payload.json()).getAsJsonObject();
+                    if(menu.has("focus") && menu.get("focus").getAsBoolean())AtlasScreen.focus(menu.get("dim").getAsString(),menu.get("x").getAsInt(),menu.get("z").getAsInt());
+                    else context.client().setScreen(new StoneScreen(menu)); }
                 catch (RuntimeException ignored) { }
             }));
     }
@@ -45,7 +48,7 @@ public final class StoneClient implements ClientModInitializer {
                 boolean canUnlist = plaza && data.get("moderator").getAsBoolean();
                 int rowY = top+50+i*23;
                 addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label, canUnlist ? 190 : 250)), b -> {
-                    send("travel", id); Minecraft.getInstance().setScreen(null);
+                    PlacesClient.detail(this,data,item);
                 }).bounds(left, rowY, canUnlist ? 215 : 280, 20).build());
                 if (canUnlist) addRenderableWidget(Button.builder(Component.literal("下架"), b -> send("unlist", id)).bounds(left+220, rowY, 60, 20).build());
             }
@@ -57,7 +60,10 @@ public final class StoneClient implements ClientModInitializer {
                 boolean shared = data.get("shared").getAsBoolean();
                 addRenderableWidget(Button.builder(Component.literal(shared ? "共享：开" : "共享：关"), b -> send("share", Boolean.toString(!shared))).bounds(left+185, foot, 95, 20).build());
             }
-            addRenderableWidget(Button.builder(Component.literal("关闭"), b -> onClose()).bounds(left+90, Math.min(height-22, foot+23), 100, 20).build());
+            int bottom=Math.min(height-21,foot+22);
+            addRenderableWidget(Button.builder(Component.literal("在地图查看"), b->AtlasScreen.focus(data.get("dim").getAsString(),data.get("x").getAsInt(),data.get("z").getAsInt())).bounds(left,bottom,94,20).build());
+            if(data.get("owner").getAsBoolean())addRenderableWidget(Button.builder(Component.literal("管理石碑"), b->PlacesClient.edit(this,data)).bounds(left+96,bottom,90,20).build());
+            addRenderableWidget(Button.builder(Component.literal("关闭"),b->onClose()).bounds(left+188,bottom,92,20).build());
         }
         @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             g.fill(0, 0, width, height, 0xE5120923);

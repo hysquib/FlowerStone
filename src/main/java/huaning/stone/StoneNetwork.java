@@ -13,6 +13,7 @@ final class StoneNetwork {
     private static final WeakHashMap<ServerPlayer, Integer> LAST_ACTION = new WeakHashMap<>();
     private StoneNetwork() {}
     static void init() {
+        Places.init();
         StoneRitual.init();
         PayloadTypeRegistry.playS2C().register(StonePackets.Menu.TYPE, StonePackets.Menu.CODEC);
         PayloadTypeRegistry.playC2S().register(StonePackets.Action.TYPE, StonePackets.Action.CODEC);
@@ -35,6 +36,7 @@ final class StoneNetwork {
         int to = Math.min(stones.size(), from + pageSize);
         JsonObject root = new JsonObject();
         root.addProperty("x", pos.getX()); root.addProperty("y", pos.getY()); root.addProperty("z", pos.getZ());
+        root.addProperty("sourceId",source.id().toString()); root.addProperty("name",source.name());root.addProperty("dim",source.location().dimension());root.addProperty("focus",player.isShiftKeyDown());
         root.addProperty("owner", source.owner().equals(player.getUUID()));
         root.addProperty("shared", source.shared());
         root.addProperty("moderator", player.hasPermissions(2));

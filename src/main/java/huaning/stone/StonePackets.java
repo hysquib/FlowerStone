@@ -37,4 +37,14 @@ public final class StonePackets {
         public static final StreamCodec<ByteBuf, Covered> CODEC = StreamCodec.composite(ByteBufCodecs.stringUtf8(200), Covered::json, Covered::new);
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
+    public record Place(String json) implements CustomPacketPayload {
+        public static final Type<Place> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("flowerstone", "place"));
+        public static final StreamCodec<ByteBuf, Place> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Place::json, Place::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+    public record PlaceReply(String json) implements CustomPacketPayload {
+        public static final Type<PlaceReply> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("flowerstone", "placereply"));
+        public static final StreamCodec<ByteBuf, PlaceReply> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, PlaceReply::json, PlaceReply::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }

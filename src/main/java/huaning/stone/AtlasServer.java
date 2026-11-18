@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import com.mojang.brigadier.arguments.StringArgumentType;
 
 final class AtlasServer {
-    private record Request(UUID from, UUID to, UUID token, long expires) {}
+    private record Request(UUID from, UUID to, UUID token, long expires, boolean invite) {}
     private static final Map<UUID,Request> requests = new HashMap<>();
     private static final Map<ServerPlayer,Integer> reads = new WeakHashMap<>(), sends = new WeakHashMap<>();
     static void init() {
@@ -35,7 +35,7 @@ final class AtlasServer {
         requests.remove(r.from);
         var from=server.getPlayerList().getPlayer(r.from);
         if(from==null || r.expires<System.nanoTime()){say(target,"申请已失效");return;}
-        if(verb.equals("accept")) travel(from,target);
+        if(verb.equals("accept")) {if(r.invite)travel(target,from);else travel(from,target);}
         else {say(from,"对方拒绝了传送申请");say(target,"已拒绝");}
     }
     private static void say(ServerPlayer p,String s){p.sendSystemMessage(Component.literal(s));}
@@ -48,17 +48,18 @@ final class AtlasServer {
     private static void handle(ServerPlayer p,String action){
         var server=p.serverLevel().getServer();
         String[] a=action.split(" ",-1);
-        if(a.length==2 && a[0].equals("go")){
+        if(a.length==2 && (a[0].equals("go") || a[0].equals("invite"))){
             if(p.tickCount-sends.getOrDefault(p,-100)<40)return;
             sends.put(p,p.tickCount);
             UUID id;
             try{id=UUID.fromString(a[1]);}catch(IllegalArgumentException e){return;}
             var to=server.getPlayerList().getPlayer(id);
             if(to==null || to==p || to.isSpectator()){say(p,"目标玩家不可用");return;}
-            if(p.hasPermissions(2)){travel(p,to);return;}
-            var req=new Request(p.getUUID(),id,UUID.randomUUID(),System.nanoTime()+60_000_000_000L);
+            boolean invite=a[0].equals("invite");
+            if(!invite && p.hasPermissions(2)){travel(p,to);return;}
+            var req=new Request(p.getUUID(),id,UUID.randomUUID(),System.nanoTime()+60_000_000_000L,invite);
             requests.put(p.getUUID(),req);
-            var prompt=Component.literal(p.getGameProfile().getName()+" 想传送到你身边（60 秒有效） ");
+            var prompt=Component.literal(p.getGameProfile().getName()+(invite?" 邀请你传送到 TA 身边（60 秒有效） ":" 想传送到你身边（60 秒有效） "));
             for(String verb:List.of("accept","deny")) prompt.append(Component.literal(verb.equals("accept")?"[同意] ":"[拒绝]").withStyle(s->s.withColor(verb.equals("accept")?0x72df97:0xf48484).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/flowertravel "+verb+" "+req.token))));
             to.sendSystemMessage(prompt);say(p,"已向 "+to.getGameProfile().getName()+" 发出申请");return;
         }
@@ -75,7 +76,7 @@ final class AtlasServer {
         var stones=new LinkedHashSet<>(db.personal(p.getUUID()));stones.addAll(db.publicStones());
         int total=0;
         for(var s:stones){var l=s.location();if(!l.dimension().equals(a[1]) || Math.abs(l.x()-x)>r || Math.abs(l.z()-z)>r)continue;
-            if(++total<=120)pins.add(pin(s.name(),l.dimension(),l.x(),l.z(),""));
+            if(++total<=120)pins.add(pin(s.name(),l.dimension(),l.x(),l.z(),s.id().toString()));
         }
         var data=new JsonObject();data.add("stones",pins);data.add("players",players);data.addProperty("more",total>120);data.addProperty("op",p.hasPermissions(2));data.addProperty("dimension",a[1]);
         ServerPlayNetworking.send(p,new StonePackets.Atlas(data.toString()));

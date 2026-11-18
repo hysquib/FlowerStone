@@ -45,7 +45,14 @@ final class MagicStoneBlock extends Block {
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
         if (!state.is(next.getBlock()) && level instanceof ServerLevel world) {
             var server = world.getServer();
-            if (StoneStorage.get(server).removeAt(StoneStorage.location(world, pos))) StoneStorage.save(server);
+            var registry=StoneStorage.get(server);
+            var location=StoneStorage.location(world,pos);
+            var removed=registry.at(location);
+            if(registry.removeAt(location)){
+                StoneStorage.save(server);
+                if(removed.isPresent())try{Places.store(server).remove(removed.get().id());}
+                catch(java.io.IOException e){com.mojang.logging.LogUtils.getLogger().warn("Failed to remove stone cover",e);}
+            }
         }
         super.onRemove(state, level, pos, next, moved);
     }

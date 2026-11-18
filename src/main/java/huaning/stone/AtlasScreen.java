@@ -17,6 +17,10 @@ final class AtlasScreen extends Screen {
     private double x,z,scale=1;
     private String dim;
     private JsonObject data;
+    static void focus(String dim,int x,int z){
+        var mc=Minecraft.getInstance();var map=new AtlasScreen(mc);map.dim=dim;map.x=x;map.z=z;mc.setScreen(map);
+    }
+    private boolean stoneSelected;
     private int age;
     private JsonObject selected;
     private AtlasScreen(Minecraft mc){super(Component.literal("花柠星图"));center(mc);}
@@ -54,12 +58,15 @@ final class AtlasScreen extends Screen {
             int a=sx(p.get("x").getAsInt()),b=sz(p.get("z").getAsInt());if(a<0||b<20||a>width||b>height-24)continue;
             boolean player=type.equals("players");int color=player?0xff78eedb:0xffffcc71;
             g.fill(a-3,b-3,a+4,b+4,0xff261932);g.fill(a-2,b-2,a+3,b+3,color);
+            if(!player)g.drawString(font,PlaceIcons.icon(p.get("name").getAsString()),a-3,b-4,color);
             if(player || Math.abs(a-mx)+Math.abs(b-my)<18)g.drawString(font,p.get("name").getAsString(),a+5,b-4,color);
         }
         g.fill(0,0,width,19,0xf0322045);g.drawString(font,"✦ 花柠星图  "+dim,6,6,0xffe7bb);
         g.fill(0,height-23,width,height,0xf0322045);
-        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度":"点击此栏"+(data!=null&&data.get("op").getAsBoolean()?"直接传送到 ":"申请传送到 ")+selected.get("name").getAsString();
+        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
         g.drawString(font,footer,5,height-15,0xffecbd);
+        if(selected!=null && !stoneSelected)g.drawString(font,"邀请对方过来",width/2+4,height-15,0xffecbd);
+        if(selected==null && Navigation.active())g.drawString(font,"N 取消导航",width-70,24,0xffecbd);
         if(data!=null && data.get("more").getAsBoolean())g.drawString(font,"石点较多，请放大",5,22,0xffecbd);
     }
     private void drawTile(GuiGraphics g,int cx,int cz,int[] t){
@@ -74,14 +81,15 @@ final class AtlasScreen extends Screen {
     }
     @Override public boolean mouseClicked(double mx,double my,int button){
         if(button!=0)return false;
-        if(my>=height-23 && selected!=null){send("go "+selected.get("id").getAsString());onClose();return true;}
+        if(my>=height-23 && selected!=null){if(stoneSelected)Navigation.start(dim,selected.get("x").getAsInt(),selected.get("z").getAsInt(),selected.get("name").getAsString());else send((mx<width/2?"go ":"invite ")+selected.get("id").getAsString());onClose();return true;}
         selected=null;double best=81;
-        for(var p:pins("players")){if(!dim.equals(p.get("dim").getAsString())||p.get("id").getAsString().equals(minecraft.player.getUUID().toString()))continue;
+        for(String type:List.of("players","stones"))for(var p:pins(type)){if(!dim.equals(p.get("dim").getAsString())||p.get("id").getAsString().equals(minecraft.player.getUUID().toString()))continue;
             double d=Math.pow(sx(p.get("x").getAsInt())-mx,2)+Math.pow(sz(p.get("z").getAsInt())-my,2);
-            if(d<best){selected=p;best=d;}
+            if(d<best){selected=p;stoneSelected=type.equals("stones");best=d;}
         }return true;
     }
     @Override public boolean keyPressed(int code,int scan,int mods){
+        if(code==GLFW.GLFW_KEY_N){Navigation.stop();return true;}
         if(key.matches(code,scan)){onClose();return true;}
         if(code==GLFW.GLFW_KEY_R){center(minecraft);refresh();return true;}
         if(code==GLFW.GLFW_KEY_TAB && data!=null){

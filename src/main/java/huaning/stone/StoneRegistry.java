@@ -21,6 +21,12 @@ public final class StoneRegistry {
         Stone s = new Stone(UUID.randomUUID(), owner, clean, location, false);
         stones.put(s.id(), s); activate(owner, s.id()); return s;
     }
+    public synchronized void rename(UUID actor, UUID id, String name) {
+        Stone s = requireStone(id); requireOwner(actor,s);
+        if(name.isBlank() || name.codePointCount(0,name.length())>32 || name.codePoints().anyMatch(c->Character.isISOControl(c) || c==167))
+            throw new IllegalArgumentException("invalid name");
+        stones.put(id,new Stone(id,actor,name,s.location(),s.shared()));
+    }
     public synchronized void activate(UUID player, UUID id) {
         Objects.requireNonNull(player); requireStone(id);
         activations.computeIfAbsent(player, key -> new HashSet<>()).add(id);
