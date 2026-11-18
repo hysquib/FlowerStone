@@ -48,6 +48,9 @@ final class StoneActions {
     }
 
     static String travel(ServerPlayer player, BlockPos sourcePos, UUID targetId) {
+        return checkTravel(player, sourcePos, targetId, true);
+    }
+    static String checkTravel(ServerPlayer player, BlockPos sourcePos, UUID targetId, boolean complete) {
         var src = source(player, sourcePos);
         if (src == null) return "请靠近已放置的魔法石。";
         var server = player.serverLevel().getServer();
@@ -68,12 +71,15 @@ final class StoneActions {
                 || !destination.isEmptyBlock(pos.above()) || !destination.isEmptyBlock(pos.above(2))) {
             return "目标魔法石已损坏或上方空间不足。";
         }
-        ServerLevel origin = player.serverLevel();
+        return complete ? move(player,destination,pos,target.name()) : null;
+    }
+    private static String move(ServerPlayer player, ServerLevel destination, BlockPos pos, String name) {
         if (!player.teleportTo(destination, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 Set.of(), player.getYRot(), player.getXRot())) return "传送失败。";
-        MagicEffects.burst(origin, sourcePos);
+        player.fallDistance = 0;
         MagicEffects.burst(destination, pos);
+        StoneRitual.arrive(destination,pos);
         LAST_TRAVEL.put(player, player.tickCount);
-        return "✦ 已传送到 " + target.name();
+        return "✦ 已传送到 " + name;
     }
 }

@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
 
 public final class FlowerStone implements ModInitializer {
     public static final String MOD_ID = "flowerstone";
-    public static final Block MAGIC_STONE = new MagicStoneBlock(BlockBehaviour.Properties.of().strength(2.0f, 6.0f).lightLevel(state -> 5));
+    public static final Block MAGIC_STONE = new MagicStoneBlock(BlockBehaviour.Properties.of().noOcclusion().strength(2.0f, 6.0f).lightLevel(state -> 5));
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     @Override public void onInitialize() {
         var id = ResourceLocation.fromNamespaceAndPath(MOD_ID, "magic_stone");

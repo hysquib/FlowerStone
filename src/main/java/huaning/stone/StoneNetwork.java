@@ -13,6 +13,7 @@ final class StoneNetwork {
     private static final WeakHashMap<ServerPlayer, Integer> LAST_ACTION = new WeakHashMap<>();
     private StoneNetwork() {}
     static void init() {
+        StoneRitual.init();
         PayloadTypeRegistry.playS2C().register(StonePackets.Menu.TYPE, StonePackets.Menu.CODEC);
         PayloadTypeRegistry.playC2S().register(StonePackets.Action.TYPE, StonePackets.Action.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(StonePackets.Action.TYPE, (payload, context) -> {
@@ -66,8 +67,7 @@ final class StoneNetwork {
             if (StoneActions.source(player, source) == null) return;
             switch (parts[0]) {
                 case "travel" -> {
-                    String result = StoneActions.travel(player, source, UUID.fromString(parts[4]));
-                    player.displayClientMessage(Component.literal(result), false);
+                    StoneRitual.begin(player, source, UUID.fromString(parts[4]));
                 }
                 case "share" -> {
                     if (!parts[4].equals("true") && !parts[4].equals("false")) return;

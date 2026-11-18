@@ -1,6 +1,10 @@
 package huaning.stone;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -10,6 +14,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 final class MagicStoneBlock extends Block {
+    private static final VoxelShape MODEL = Shapes.or(
+            Block.box(1,0,1,15,2,15), Block.box(2,2,2,14,3,14),
+            Block.box(4,3,4,12,13,12), Block.box(5,4,3.9,11,11,4),
+            Block.box(3,13,3,13,14,13), Block.box(5,14,5,11,16,11));
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return MODEL;
+    }
     MagicStoneBlock(Properties properties) { super(properties); }
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
