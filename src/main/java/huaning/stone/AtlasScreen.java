@@ -1,0 +1,95 @@
+package huaning.stone;
+
+import com.google.gson.*;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.*;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+final class AtlasScreen extends Screen {
+    private static KeyMapping key;
+    private double x,z,scale=1;
+    private String dim;
+    private JsonObject data;
+    private int age;
+    private JsonObject selected;
+    private AtlasScreen(Minecraft mc){super(Component.literal("花柠星图"));center(mc);}
+    private void center(Minecraft mc){x=mc.player.getX();z=mc.player.getZ();dim=mc.level.dimension().location().toString();selected=null;}
+    static void register(){
+        AtlasTerrain.register();
+        key=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.flowerstone.atlas",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_M,"key.categories.misc"));
+        ClientTickEvents.END_CLIENT_TICK.register(mc->{
+            AtlasTerrain.tick(mc);
+            while(key.consumeClick())if(mc.screen==null && mc.player!=null)mc.setScreen(new AtlasScreen(mc));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(StonePackets.Atlas.TYPE,(p,c)->c.client().execute(()->{
+            if(c.client().screen instanceof AtlasScreen screen)screen.data=JsonParser.parseString(p.json()).getAsJsonObject();
+        }));
+    }
+    private void send(String msg){if(ClientPlayNetworking.canSend(StonePackets.AtlasAction.TYPE))ClientPlayNetworking.send(new StonePackets.AtlasAction(msg));}
+    private void refresh(){send("map "+dim+" "+(int)x+" "+(int)z+" "+(int)(Math.max(width,height)/scale+16));}
+    @Override protected void init(){refresh();}
+    @Override public void tick(){if(++age%20==0)refresh();}
+    private int sx(double wx){return (int)Math.floor(width/2.0+(wx-x)*scale);}
+    private int sz(double wz){return (int)Math.floor(height/2.0+(wz-z)*scale);}
+    private double wx(double pixel){return x+(pixel-width/2.0)/scale;}
+    private double wz(double pixel){return z+(pixel-height/2.0)/scale;}
+    private List<JsonObject> pins(String type){var list=new ArrayList<JsonObject>();if(data!=null)for(var item:data.getAsJsonArray(type))list.add(item.getAsJsonObject());return list;}
+    @Override public void render(GuiGraphics g,int mx,int my,float dt){
+        g.fill(0,0,width,height,0xff191326);
+        var layer=AtlasTerrain.layer(dim);
+        int left=(int)Math.floor(wx(0)/16),right=(int)Math.floor(wx(width)/16),top=(int)Math.floor(wz(0)/16),bottom=(int)Math.floor(wz(height)/16);
+        // Iterate the smaller set when viewing a large, mostly unexplored area.
+        if((long)(right-left+1)*(bottom-top+1)>layer.size()){
+            for(var e:layer.entrySet()){long k=e.getKey();int a=(int)(k>>32),b=(int)k;if(a>=left&&a<=right&&b>=top&&b<=bottom)drawTile(g,a,b,e.getValue());}
+        }else for(int a=left;a<=right;a++)for(int b=top;b<=bottom;b++){var colors=AtlasTerrain.tile(layer,a,b);if(colors!=null)drawTile(g,a,b,colors);}
+        for(String type:List.of("stones","players"))for(var p:pins(type)){
+            if(!dim.equals(p.get("dim").getAsString()))continue;
+            int a=sx(p.get("x").getAsInt()),b=sz(p.get("z").getAsInt());if(a<0||b<20||a>width||b>height-24)continue;
+            boolean player=type.equals("players");int color=player?0xff78eedb:0xffffcc71;
+            g.fill(a-3,b-3,a+4,b+4,0xff261932);g.fill(a-2,b-2,a+3,b+3,color);
+            if(player || Math.abs(a-mx)+Math.abs(b-my)<18)g.drawString(font,p.get("name").getAsString(),a+5,b-4,color);
+        }
+        g.fill(0,0,width,19,0xf0322045);g.drawString(font,"✦ 花柠星图  "+dim,6,6,0xffe7bb);
+        g.fill(0,height-23,width,height,0xf0322045);
+        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度":"点击此栏"+(data!=null&&data.get("op").getAsBoolean()?"直接传送到 ":"申请传送到 ")+selected.get("name").getAsString();
+        g.drawString(font,footer,5,height-15,0xffecbd);
+        if(data!=null && data.get("more").getAsBoolean())g.drawString(font,"石点较多，请放大",5,22,0xffecbd);
+    }
+    private void drawTile(GuiGraphics g,int cx,int cz,int[] t){
+        if(scale<=0.125){g.fill(sx(cx*16),sz(cz*16),sx(cx*16+16),sz(cz*16+16),t[5]);return;}
+        for(int i=0;i<16;i++){int a=cx*16+(i%4)*4,b=cz*16+(i/4)*4;g.fill(sx(a),sz(b),sx(a+4),sz(b+4),t[i]);}
+    }
+    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
+        double a=wx(mx),b=wz(my);scale=Math.clamp(scale*Math.pow(1.5,dy),1.0/64,8);x+=a-wx(mx);z+=b-wz(my);return true;
+    }
+    @Override public boolean mouseDragged(double mx,double my,int button,double dx,double dy){
+        if(button!=0)return false;x=Math.clamp(x-dx/scale,-30000000,30000000);z=Math.clamp(z-dy/scale,-30000000,30000000);return true;
+    }
+    @Override public boolean mouseClicked(double mx,double my,int button){
+        if(button!=0)return false;
+        if(my>=height-23 && selected!=null){send("go "+selected.get("id").getAsString());onClose();return true;}
+        selected=null;double best=81;
+        for(var p:pins("players")){if(!dim.equals(p.get("dim").getAsString())||p.get("id").getAsString().equals(minecraft.player.getUUID().toString()))continue;
+            double d=Math.pow(sx(p.get("x").getAsInt())-mx,2)+Math.pow(sz(p.get("z").getAsInt())-my,2);
+            if(d<best){selected=p;best=d;}
+        }return true;
+    }
+    @Override public boolean keyPressed(int code,int scan,int mods){
+        if(key.matches(code,scan)){onClose();return true;}
+        if(code==GLFW.GLFW_KEY_R){center(minecraft);refresh();return true;}
+        if(code==GLFW.GLFW_KEY_TAB && data!=null){
+            var dims=new TreeSet<String>();dims.add(minecraft.level.dimension().location().toString());for(var p:pins("players"))dims.add(p.get("dim").getAsString());
+            String next=dims.higher(dim);dim=next==null?dims.first():next;selected=null;
+            for(var p:pins("players"))if(dim.equals(p.get("dim").getAsString())){x=p.get("x").getAsInt();z=p.get("z").getAsInt();break;}
+            refresh();return true;
+        }return super.keyPressed(code,scan,mods);
+    }
+    @Override public boolean isPauseScreen(){return false;}
+}

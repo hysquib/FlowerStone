@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 
 public final class StoneClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        AtlasScreen.register();
         ClientPlayNetworking.registerGlobalReceiver(StonePackets.Menu.TYPE, (payload, context) ->
             context.client().execute(() -> {
                 try { context.client().setScreen(new StoneScreen(JsonParser.parseString(payload.json()).getAsJsonObject())); }

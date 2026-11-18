@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "flowerstone",
   "version": "${version}",
-  "name": "花柠魔法石 (development skeleton)",
-  "description": "Development skeleton; no gameplay functionality implemented.",
+  "name": "花柠魔法石",
+  "description": "Magic stones, world atlas and consent-based player travel.",
   "environment": "*",
   "entrypoints": { "main": ["huaning.stone.FlowerStone"], "client": ["huaning.stone.StoneClient"] },
   "depends": { "fabricloader": ">=0.16.14", "minecraft": "~1.21.1", "java": ">=21", "fabric-api": "*" }

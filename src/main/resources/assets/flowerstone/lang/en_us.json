@@ -1,1 +1,4 @@
-{"block.flowerstone.magic_stone":"FlowerStone"}
+{
+  "block.flowerstone.magic_stone": "FlowerStone",
+  "key.flowerstone.atlas": "Open FlowerStone Atlas"
+}

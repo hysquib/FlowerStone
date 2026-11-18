@@ -28,6 +28,7 @@ public final class FlowerStone implements ModInitializer {
         Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(MAGIC_STONE, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(MAGIC_STONE));
         StoneNetwork.init();
+        AtlasServer.init();
         ServerLifecycleEvents.SERVER_STARTING.register(StoneStorage::start);
         ServerLifecycleEvents.SERVER_STOPPING.register(StoneStorage::stop);
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
@@ -51,6 +52,6 @@ public final class FlowerStone implements ModInitializer {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) StoneNetwork.open(serverPlayer, hit.getBlockPos());
             return InteractionResult.SUCCESS;
         });
-        LOGGER.info("FlowerStone development build: teleport and screens are not yet implemented");
+        LOGGER.info("FlowerStone initialized");
     }
 }
