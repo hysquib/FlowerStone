@@ -55,7 +55,7 @@ final class PlacesClient {
     static void edit(Screen parent,JsonObject source){Minecraft.getInstance().setScreen(new PlacePage(parent,source,null,true));}
     private static final class PlacePage extends Screen {
         final Screen parent;final JsonObject source,item;final boolean edit;final String id;
-        String name,icon,status;EditBox field;byte[] pending;ResourceLocation texture;int tw,th;
+        String name,icon,status;EditBox field;byte[] pending;ResourceLocation texture;int tw,th;long previewStart;
         PlacePage(Screen parent,JsonObject source,JsonObject item,boolean edit){
             super(Component.literal(edit?"管理魔法石":"地点详情"));this.parent=parent;this.source=source;this.item=item;this.edit=edit;
             this.id=(edit?source.get("sourceId"):item.get("id")).getAsString();
@@ -69,7 +69,7 @@ final class PlacesClient {
         }
         void preview(byte[] bytes)throws IOException{
             var image=ImageIO.read(new ByteArrayInputStream(bytes));if(image==null || image.getWidth()>256 || image.getHeight()>144)throw new IOException();
-            free();tw=image.getWidth();th=image.getHeight();var nativeImage=new NativeImage(tw,th,false);
+            free();previewStart=net.minecraft.Util.getMillis();tw=image.getWidth();th=image.getHeight();var nativeImage=new NativeImage(tw,th,false);
             for(int y=0;y<th;y++)for(int x=0;x<tw;x++){int rgb=image.getRGB(x,y);nativeImage.setPixelRGBA(x,y,0xff000000|(rgb&255)<<16|(rgb&0xff00)|(rgb>>16&255));}
             texture=minecraft.getTextureManager().register("flowerstone_cover",new DynamicTexture(nativeImage));status="";
         }
@@ -97,6 +97,7 @@ final class PlacesClient {
             super.render(g,mx,my,dt);int y=base();g.drawCenteredString(font,edit?title:Component.literal(icon+" "+name),width/2,y+5,0xffe9af);
             int cy=y+(edit?65:29);
             if(texture!=null)g.blit(texture,width/2-80,cy,160,90,0,0,tw,th,tw,th);
+            if(texture!=null){int a=(int)(150*Math.max(0,1-(net.minecraft.Util.getMillis()-previewStart)/300.0));if(a>0)g.fill(width/2-80,cy,width/2+80,cy+90,(a<<24)|0x281936);}
             else g.drawCenteredString(font,status,width/2,cy+37,0xe9cfad);
         }
         @Override public boolean isPauseScreen(){return false;}

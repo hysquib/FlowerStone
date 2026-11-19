@@ -26,6 +26,7 @@ public final class StoneClient implements ClientModInitializer {
     }
     private static final class StoneScreen extends Screen {
         private final JsonObject data;
+        private final long opened=net.minecraft.Util.getMillis();
         private boolean plaza;
         private int page;
         StoneScreen(JsonObject data) { super(Component.literal("✦ 花柠魔法石 ✦")); this.data = data; this.plaza = data.get("plaza").getAsBoolean(); this.page = data.get("page").getAsInt(); }
@@ -70,6 +71,9 @@ public final class StoneClient implements ClientModInitializer {
             int left = Math.max(4, (width-280)/2), top = Math.max(6, (height-210)/2);
             g.drawCenteredString(font, title, left+140, top+9, 0xE8C66A);
             super.render(g, mouseX, mouseY, partialTick);
+            double t=Math.min(1,(net.minecraft.Util.getMillis()-opened)/320.0);
+            int half=(int)(105*(1-Math.pow(1-t,3)));
+            g.fill(left+140-half,top+21,left+140+half,top+22,0xffc89b58);
         }
         @Override public boolean isPauseScreen() { return false; }
     }

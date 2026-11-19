@@ -57,6 +57,11 @@ final class AtlasScreen extends Screen {
             if(!dim.equals(p.get("dim").getAsString()))continue;
             int a=sx(p.get("x").getAsInt()),b=sz(p.get("z").getAsInt());if(a<0||b<20||a>width||b>height-24)continue;
             boolean player=type.equals("players");int color=player?0xff78eedb:0xffffcc71;
+            if(player && p.get("id").getAsString().equals(minecraft.player.getUUID().toString())){
+                double phase=(net.minecraft.Util.getMillis()%1800L)/1800.0;
+                int radius=4+(int)(phase*5),alpha=(int)(120*(1-phase));
+                g.renderOutline(a-radius,b-radius,radius*2+1,radius*2+1,(alpha<<24)|0x78eedb);
+            }
             g.fill(a-3,b-3,a+4,b+4,0xff261932);g.fill(a-2,b-2,a+3,b+3,color);
             if(!player)g.drawString(font,PlaceIcons.icon(p.get("name").getAsString()),a-3,b-4,color);
             if(player || Math.abs(a-mx)+Math.abs(b-my)<18)g.drawString(font,p.get("name").getAsString(),a+5,b-4,color);
