@@ -19,10 +19,14 @@ final class Places {
         ServerPlayNetworking.registerGlobalReceiver(StonePackets.Place.TYPE,(m,c)->c.server().execute(()->handle(c.player(),m.json())));
     }
     private static void handle(ServerPlayer p,String json){
-        if(json.length()>22500 || p.tickCount-last.getOrDefault(p,-100)<3)return;
-        last.put(p,p.tickCount);
+        if(json.length()>22500)return;
+
         try{
-            var data=JsonParser.parseString(json).getAsJsonObject();UUID id=UUID.fromString(data.get("id").getAsString());
+            var data=JsonParser.parseString(json).getAsJsonObject();String action=data.get("op").getAsString();
+            if(p.tickCount-last.getOrDefault(p,-100)<1)return;
+            last.put(p,p.tickCount);
+            if(action.startsWith("book-")){TravelBook.handle(p,data,action);return;}
+            UUID id=UUID.fromString(data.get("id").getAsString());
             var server=p.serverLevel().getServer();var db=StoneStorage.get(server);
             var stone=db.find(id).orElse(null);if(stone==null || !db.mayTravelTo(p.getUUID(),id))return;
             String op=data.get("op").getAsString();var snapshots=store(server);

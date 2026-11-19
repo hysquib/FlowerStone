@@ -1,7 +1,7 @@
 package huaning.stone;
 import java.util.*;
 public final class StoneRegistryTest {
- public static void main(String[] a) {
+ public static void main(String[] a) throws Exception {
   var r = new StoneRegistry(); var owner = UUID.randomUUID(); var visitor = UUID.randomUUID();
   var s = r.register(owner, "花柠小镇", new StoneRegistry.Location("minecraft:overworld",0,64,0));
   check(r.mayTravelTo(owner,s.id())); check(!r.mayTravelTo(visitor,s.id()));
@@ -23,6 +23,15 @@ public final class StoneRegistryTest {
   check(r.find(stone2.id()).isEmpty() && r.at(loc).isEmpty());
   check(!r.mayTravelTo(visitor, stone2.id()) && r.personal(visitor).isEmpty());
   check(!r.removeAt(loc));
+  var file = java.nio.file.Files.createTempDirectory("flower-book").resolve("player.json");
+  var book = TravelBook.load(file);
+  var date = java.time.LocalDate.of(2026, 11, 19);
+  check(TravelBook.stamp(book, stone2, date));
+  TravelBook.save(file, book);
+  var restored = TravelBook.load(file);
+  check(!TravelBook.stamp(restored, stone2, date.plusDays(1)));
+  check(restored.getAsJsonObject("visits").getAsJsonObject(stone2.id().toString()).get("date").getAsString().equals(date.toString()));
+  check(TravelBook.load(file.resolveSibling("other.json")).getAsJsonObject("visits").size()==0);
   System.out.println("StoneRegistry permission, location and deletion checks passed");
  }
  private static void check(boolean ok) { if(!ok) throw new AssertionError(); }

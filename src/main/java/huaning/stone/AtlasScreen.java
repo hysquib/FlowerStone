@@ -67,9 +67,11 @@ final class AtlasScreen extends Screen {
             if(player || Math.abs(a-mx)+Math.abs(b-my)<18)g.drawString(font,p.get("name").getAsString(),a+5,b-4,color);
         }
         g.fill(0,0,width,19,0xf0322045);g.drawString(font,"✦ 花柠星图  "+dim,6,6,0xffe7bb);
+        g.fill(width-86,0,width,19,0xff443057);g.drawString(font,"☆ 收藏",width-82,6,0xffe7bb);g.drawString(font,"✿ 手账",width-41,6,0xffe7bb);
         g.fill(0,height-23,width,height,0xf0322045);
         String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
         g.drawString(font,footer,5,height-15,0xffecbd);
+        if(selected!=null && stoneSelected)g.drawString(font,"☆ 收藏地点",width-72,height-15,0xffe7bb);
         if(selected!=null && !stoneSelected)g.drawString(font,"邀请对方过来",width/2+4,height-15,0xffecbd);
         if(selected==null && Navigation.active())g.drawString(font,"N 取消导航",width-70,24,0xffecbd);
         if(data!=null && data.get("more").getAsBoolean())g.drawString(font,"石点较多，请放大",5,22,0xffecbd);
@@ -86,6 +88,8 @@ final class AtlasScreen extends Screen {
     }
     @Override public boolean mouseClicked(double mx,double my,int button){
         if(button!=0)return false;
+        if(my<19 && mx>=width-86){BookScreen.open(this,mx>=width-43,null);return true;}
+        if(my>=height-23 && mx>=width-75 && selected!=null && stoneSelected){BookScreen.open(this,false,selected);return true;}
         if(my>=height-23 && selected!=null){if(stoneSelected)Navigation.start(dim,selected.get("x").getAsInt(),selected.get("z").getAsInt(),selected.get("name").getAsString());else send((mx<width/2?"go ":"invite ")+selected.get("id").getAsString());onClose();return true;}
         selected=null;double best=81;
         for(String type:List.of("players","stones"))for(var p:pins(type)){if(!dim.equals(p.get("dim").getAsString())||p.get("id").getAsString().equals(minecraft.player.getUUID().toString()))continue;

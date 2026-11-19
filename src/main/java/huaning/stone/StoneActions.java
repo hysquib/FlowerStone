@@ -71,15 +71,16 @@ final class StoneActions {
                 || !destination.isEmptyBlock(pos.above()) || !destination.isEmptyBlock(pos.above(2))) {
             return "目标魔法石已损坏或上方空间不足。";
         }
-        return complete ? move(player,destination,pos,target.name()) : null;
+        return complete ? move(player,destination,pos,target) : null;
     }
-    private static String move(ServerPlayer player, ServerLevel destination, BlockPos pos, String name) {
+    private static String move(ServerPlayer player, ServerLevel destination, BlockPos pos, StoneRegistry.Stone target) {
         if (!player.teleportTo(destination, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 Set.of(), player.getYRot(), player.getXRot())) return "传送失败。";
         player.fallDistance = 0;
         MagicEffects.burst(destination, pos);
         StoneRitual.arrive(destination,pos);
         LAST_TRAVEL.put(player, player.tickCount);
-        return "✦ 已传送到 " + name;
+        TravelBook.arrived(player,target);
+        return "✦ 已传送到 " + target.name();
     }
 }

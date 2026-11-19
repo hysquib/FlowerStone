@@ -23,10 +23,11 @@ final class PlacesClient {
     static void init(){
         ClientPlayConnectionEvents.DISCONNECT.register((h,c)->shot=null);
         ClientPlayNetworking.registerGlobalReceiver(StonePackets.PlaceReply.TYPE,(m,c)->c.client().execute(()->{
+            if(c.client().screen instanceof BookScreen book){var reply=JsonParser.parseString(m.json()).getAsJsonObject();if(reply.has("rows"))book.receive(reply);return;}
             if(!(c.client().screen instanceof PlacePage page))return;
             try{
                 var r=JsonParser.parseString(m.json()).getAsJsonObject();
-                if(!page.id.equals(r.get("id").getAsString()))return;
+                if(!r.has("id") || !page.id.equals(r.get("id").getAsString()))return;
                 String value=r.get("photo").getAsString();
                 if(value.isEmpty())page.status="暂无地点封面";else page.preview(Base64.getDecoder().decode(value));
             }catch(Exception ex){page.status="封面读取失败";}
@@ -87,6 +88,7 @@ final class PlacesClient {
                 button("拍摄封面",x+113,y+42,111,()->{minecraft.setScreen(null);shot=new Shot(this,12);});
                 if(pending!=null)button("使用这张封面",x,y+162,110,()->{request("photo");onClose();});
             }else{
+                button("☆ 私人收藏",x,y+123,224,()->BookScreen.open(this,false,item));
                 button("在地图查看",x,y+145,110,()->AtlasScreen.focus(item.get("world").getAsString(),item.get("x").getAsInt(),item.get("z").getAsInt()));
                 button("导航到这里",x+113,y+145,111,()->{Navigation.start(item.get("world").getAsString(),item.get("x").getAsInt(),item.get("z").getAsInt(),icon+" "+name);minecraft.setScreen(null);});
                 button("传送到这里",x,y+167,110,()->{String coords=source.get("x")+"|"+source.get("y")+"|"+source.get("z");ClientPlayNetworking.send(new StonePackets.Action("travel|"+coords+"|"+id));minecraft.setScreen(null);});
