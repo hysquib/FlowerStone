@@ -23,7 +23,8 @@ final class StoneActions {
         if (!player.isAlive() || player.isSpectator() || player.isPassenger()
                 || player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > MAX_USE_DISTANCE_SQUARED
                 || !world.getBlockState(pos).is(FlowerStone.MAGIC_STONE)) return null;
-        return StoneStorage.get(world.getServer()).at(StoneStorage.location(world, pos)).orElse(null);
+        var stone=StoneStorage.get(world.getServer()).at(StoneStorage.location(world, pos)).orElse(null);
+        return stone!=null && StoneAccess.allowed(player,stone)?stone:null;
     }
 
     static boolean setShared(ServerPlayer player, BlockPos pos, boolean shared) {
@@ -50,7 +51,7 @@ final class StoneActions {
     // This status is advisory: don't load chunks just to populate a menu.
     static String status(ServerPlayer player, StoneRegistry.Stone stone) {
         var server=player.serverLevel().getServer();
-        if(!StoneStorage.get(server).mayTravelTo(player.getUUID(),stone.id())) return "无权限";
+        if(!StoneStorage.get(server).mayTravelTo(player.getUUID(),stone.id()) || !StoneAccess.allowed(player,stone)) return "无权限";
         var location=stone.location();
         var dimension=ResourceLocation.tryParse(location.dimension());
         if(dimension==null) return "维度无效";
@@ -73,6 +74,7 @@ final class StoneActions {
         var registry = StoneStorage.get(server);
         if (!registry.mayTravelTo(player.getUUID(), targetId)) return "目标不存在或你没有传送权限。";
         var target = registry.find(targetId).orElse(null);
+        if (target != null && !StoneAccess.allowed(player,target)) return "你没有使用这块魔法石的权限。";
         if (target == null || target.id().equals(src.id())) return "请选择另一块有效的魔法石。";
         Integer previous = LAST_TRAVEL.get(player);
         if (previous != null && player.tickCount - previous < COOLDOWN_TICKS) return "魔力正在恢复，请稍后再试。";

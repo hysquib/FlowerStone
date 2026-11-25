@@ -86,7 +86,7 @@ final class TravelBook {
             if (op.equals("book-remove")) favorites.remove(id.toString());
             else {
                 var stone = db.find(id).orElse(null);
-                if (stone == null || !db.mayTravelTo(p.getUUID(), id)) {
+                if (stone == null || !db.mayTravelTo(p.getUUID(), id) || !StoneAccess.allowed(p,stone)) {
                     p.displayClientMessage(net.minecraft.network.chat.Component.literal("地点已不可用"), false); return;
                 }
                 String note = q.get("note").getAsString().strip();
@@ -114,7 +114,9 @@ final class TravelBook {
         var rows = new JsonArray();
         for (int i=page*4;i<Math.min(entries.size(),page*4+4);i++) {
             var pair = entries.get(i); var e = pair.getValue().getAsJsonObject().deepCopy();
-            e.addProperty("available",db.mayTravelTo(p.getUUID(), UUID.fromString(pair.getKey())));
+            UUID stoneId=UUID.fromString(pair.getKey());
+            var target=db.find(stoneId).orElse(null);
+            e.addProperty("available",target!=null && db.mayTravelTo(p.getUUID(), stoneId) && StoneAccess.allowed(p,target));
             rows.add(e);
         }
         var reply = new JsonObject(); reply.add("rows",rows); reply.addProperty("page",page);

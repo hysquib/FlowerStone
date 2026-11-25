@@ -29,11 +29,12 @@ public final class FlowerStone implements ModInitializer {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(MAGIC_STONE));
         StoneNetwork.init();
         AtlasServer.init();
+        StoneAccess.init();
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity,source) -> {
             if(entity instanceof net.minecraft.server.level.ServerPlayer player) TravelBook.recordDeath(player);
         });
-        ServerLifecycleEvents.SERVER_STARTING.register(StoneStorage::start);
-        ServerLifecycleEvents.SERVER_STOPPING.register(StoneStorage::stop);
+        ServerLifecycleEvents.SERVER_STARTING.register(server->{StoneStorage.start(server);StoneAccess.start(server);});
+        ServerLifecycleEvents.SERVER_STOPPING.register(server->{StoneStorage.stop(server);StoneAccess.stop(server);});
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!world.getBlockState(hit.getBlockPos()).is(MAGIC_STONE) || player.isSpectator()) return InteractionResult.PASS;
             if (!(world instanceof ServerLevel serverWorld)) return InteractionResult.SUCCESS;
@@ -42,6 +43,9 @@ public final class FlowerStone implements ModInitializer {
             if (stone.isEmpty()) {
                 player.displayClientMessage(Component.literal("这块魔法石没有主人信息，无法激活。"), true);
                 return InteractionResult.SUCCESS;
+            }
+            if(player instanceof net.minecraft.server.level.ServerPlayer sp && !StoneAccess.allowed(sp,stone.get())) {
+                player.displayClientMessage(Component.literal("这块魔法石仅限受邀玩家使用。"),true);return InteractionResult.SUCCESS;
             }
             var idValue = stone.get().id();
             if (registry.personal(player.getUUID()).stream().noneMatch(s -> s.id().equals(idValue))) {

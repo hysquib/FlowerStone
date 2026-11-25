@@ -48,7 +48,10 @@ final class AtlasServer {
     private static void handle(ServerPlayer p,String action){
         var server=p.serverLevel().getServer();
         String[] a=action.split(" ",-1);
-        if(action.startsWith("mark ")) { MapMarkers.change(p,action.substring(5)); return; }
+        if(action.startsWith("mark ")) {
+            if(p.tickCount-sends.getOrDefault(p,-100)<5)return;
+            sends.put(p,p.tickCount); MapMarkers.change(p,action.substring(5)); return;
+        }
         if(action.equals("clear-death")) {
             try { var file=TravelBook.path(p); var book=TravelBook.load(file); book.remove("death"); TravelBook.save(file,book); say(p,"已清除死亡地点"); }
             catch (java.io.IOException | RuntimeException e) { say(p,"清除死亡地点失败"); }
@@ -81,7 +84,7 @@ final class AtlasServer {
         var db=StoneStorage.get(server);
         var stones=new LinkedHashSet<>(db.personal(p.getUUID()));stones.addAll(db.publicStones());
         int total=0;
-        for(var s:stones){var l=s.location();if(!l.dimension().equals(a[1]) || Math.abs(l.x()-x)>r || Math.abs(l.z()-z)>r)continue;
+        for(var s:stones){if(!StoneAccess.allowed(p,s))continue;var l=s.location();if(!l.dimension().equals(a[1]) || Math.abs(l.x()-x)>r || Math.abs(l.z()-z)>r)continue;
             if(++total<=120)pins.add(pin(s.name(),l.dimension(),l.x(),l.z(),s.id().toString()));
         }
         var data=new JsonObject();

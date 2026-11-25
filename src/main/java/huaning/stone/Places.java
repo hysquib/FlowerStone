@@ -28,7 +28,7 @@ final class Places {
             if(action.startsWith("book-")){TravelBook.handle(p,data,action);return;}
             UUID id=UUID.fromString(data.get("id").getAsString());
             var server=p.serverLevel().getServer();var db=StoneStorage.get(server);
-            var stone=db.find(id).orElse(null);if(stone==null || !db.mayTravelTo(p.getUUID(),id))return;
+            var stone=db.find(id).orElse(null);if(stone==null || !db.mayTravelTo(p.getUUID(),id) || !StoneAccess.allowed(p,stone))return;
             String op=data.get("op").getAsString();var snapshots=store(server);
             if(op.equals("view")){
                 byte[] image=snapshots.get(id);var reply=new JsonObject();reply.addProperty("id",id.toString());

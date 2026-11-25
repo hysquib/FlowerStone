@@ -28,7 +28,7 @@ final class StoneNetwork {
         var registry = StoneStorage.get(player.serverLevel().getServer());
         var stones = (plaza ? registry.publicStones().stream().filter(s -> !s.owner().equals(player.getUUID()))
                             : registry.personal(player.getUUID()).stream())
-                .filter(s -> !s.id().equals(source.id())).toList();
+                .filter(s -> !s.id().equals(source.id()) && StoneAccess.allowed(player,s)).toList();
         int pageSize = 5;
         int pages = Math.max(1, (stones.size() + pageSize - 1) / pageSize);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
