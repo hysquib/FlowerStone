@@ -33,11 +33,12 @@ final class AtlasScreen extends Screen {
             while(key.consumeClick())if(mc.screen==null && mc.player!=null)mc.setScreen(new AtlasScreen(mc));
         });
         ClientPlayNetworking.registerGlobalReceiver(StonePackets.Atlas.TYPE,(p,c)->c.client().execute(()->{
-            if(c.client().screen instanceof AtlasScreen screen)screen.data=JsonParser.parseString(p.json()).getAsJsonObject();
+            if(c.client().screen instanceof AtlasScreen screen){var reply=JsonParser.parseString(p.json()).getAsJsonObject();
+                if(reply.has("dimension") && screen.dim.equals(reply.get("dimension").getAsString()))screen.data=reply;}
         }));
     }
     private void send(String msg){if(ClientPlayNetworking.canSend(StonePackets.AtlasAction.TYPE))ClientPlayNetworking.send(new StonePackets.AtlasAction(msg));}
-    private void refresh(){send("map "+dim+" "+(int)x+" "+(int)z+" "+(int)(Math.max(width,height)/scale+16));}
+    private void refresh(){send("map "+dim+" "+(int)Math.floor(x)+" "+(int)Math.floor(z)+" "+(int)(Math.max(width,height)/scale+16));}
     @Override protected void init(){refresh();}
     @Override public void tick(){if(++age%20==0)refresh();}
     private int sx(double wx){return (int)Math.floor(width/2.0+(wx-x)*scale);}
@@ -103,7 +104,7 @@ final class AtlasScreen extends Screen {
         if(code==GLFW.GLFW_KEY_R){center(minecraft);refresh();return true;}
         if(code==GLFW.GLFW_KEY_TAB && data!=null){
             var dims=new TreeSet<String>();dims.add(minecraft.level.dimension().location().toString());for(var p:pins("players"))dims.add(p.get("dim").getAsString());
-            String next=dims.higher(dim);dim=next==null?dims.first():next;selected=null;
+            String next=dims.higher(dim);dim=next==null?dims.first():next;selected=null;data=null;
             for(var p:pins("players"))if(dim.equals(p.get("dim").getAsString())){x=p.get("x").getAsInt();z=p.get("z").getAsInt();break;}
             refresh();return true;
         }return super.keyPressed(code,scan,mods);

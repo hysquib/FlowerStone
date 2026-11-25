@@ -26,7 +26,8 @@ final class TravelBook {
         var tmp = Files.createTempFile(file.getParent(), "book-", ".tmp");
         try {
             Files.writeString(tmp, book.toString());
-            Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            try { Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException e) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING); }
         } finally { Files.deleteIfExists(tmp); }
     }
     static JsonObject entry(StoneRegistry.Stone stone) {
@@ -77,6 +78,15 @@ final class TravelBook {
         }
         boolean journal = q.has("journal") && q.get("journal").getAsBoolean();
         var entries = new ArrayList<>((journal ? book.getAsJsonObject("visits") : favorites).entrySet());
+        String search = q.has("search") ? q.get("search").getAsString().strip() : "";
+        if (search.length() > 32) search = search.substring(0, 32);
+        final String query = search.toLowerCase(Locale.ROOT);
+        if (!query.isEmpty()) entries.removeIf(pair -> {
+            var entry = pair.getValue().getAsJsonObject();
+            String name = entry.has("name") ? entry.get("name").getAsString() : "";
+            String note = entry.has("note") ? entry.get("note").getAsString() : "";
+            return !name.toLowerCase(Locale.ROOT).contains(query) && !note.toLowerCase(Locale.ROOT).contains(query);
+        });
         Collections.reverse(entries);
         int pages = Math.max(1,(entries.size()+3)/4);
         int page = Math.clamp(q.get("page").getAsInt(),0,pages-1);
@@ -87,7 +97,7 @@ final class TravelBook {
             rows.add(e);
         }
         var reply = new JsonObject(); reply.add("rows",rows); reply.addProperty("page",page);
-        reply.addProperty("pages",pages); reply.addProperty("journal",journal);
+        reply.addProperty("pages",pages); reply.addProperty("journal",journal); reply.addProperty("search",search);
         ServerPlayNetworking.send(p,new StonePackets.PlaceReply(reply.toString()));
     }
 }
