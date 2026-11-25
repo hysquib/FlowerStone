@@ -116,6 +116,7 @@ final class AtlasScreen extends Screen {
         if(code==GLFW.GLFW_KEY_R){center(minecraft);refresh();return true;}
         if(code==GLFW.GLFW_KEY_TAB && data!=null){
             var dims=new TreeSet<String>();dims.add(minecraft.level.dimension().location().toString());for(var p:pins("players"))dims.add(p.get("dim").getAsString());
+            if(data.has("death"))dims.add(data.getAsJsonObject("death").get("dim").getAsString());
             String next=dims.higher(dim);dim=next==null?dims.first():next;selected=null;
             for(var p:pins("players"))if(dim.equals(p.get("dim").getAsString())){x=p.get("x").getAsInt();z=p.get("z").getAsInt();break;}
             data=null;refresh();return true;
