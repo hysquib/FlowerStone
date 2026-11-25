@@ -48,6 +48,11 @@ final class AtlasServer {
     private static void handle(ServerPlayer p,String action){
         var server=p.serverLevel().getServer();
         String[] a=action.split(" ",-1);
+        if(action.equals("clear-death")) {
+            try { var file=TravelBook.path(p); var book=TravelBook.load(file); book.remove("death"); TravelBook.save(file,book); say(p,"已清除死亡地点"); }
+            catch (java.io.IOException | RuntimeException e) { say(p,"清除死亡地点失败"); }
+            return;
+        }
         if(a.length==2 && (a[0].equals("go") || a[0].equals("invite"))){
             if(p.tickCount-sends.getOrDefault(p,-100)<40)return;
             sends.put(p,p.tickCount);
@@ -78,7 +83,10 @@ final class AtlasServer {
         for(var s:stones){var l=s.location();if(!l.dimension().equals(a[1]) || Math.abs(l.x()-x)>r || Math.abs(l.z()-z)>r)continue;
             if(++total<=120)pins.add(pin(s.name(),l.dimension(),l.x(),l.z(),s.id().toString()));
         }
-        var data=new JsonObject();data.add("stones",pins);data.add("players",players);data.addProperty("more",total>120);data.addProperty("op",p.hasPermissions(2));data.addProperty("dimension",a[1]);
+        var data=new JsonObject();
+        try { var book=TravelBook.load(TravelBook.path(p)); if(book.has("death")) data.add("death",book.get("death")); }
+        catch (java.io.IOException | RuntimeException e) { }
+        data.add("stones",pins);data.add("players",players);data.addProperty("more",total>120);data.addProperty("op",p.hasPermissions(2));data.addProperty("dimension",a[1]);
         ServerPlayNetworking.send(p,new StonePackets.Atlas(data.toString()));
     }
     private static JsonObject pin(String name,String dim,int x,int z,String id){

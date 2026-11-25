@@ -15,10 +15,15 @@ final class TravelBook {
             .resolve("data/flowerstone-books").resolve(player.getUUID() + ".json");
     }
     static JsonObject load(Path file) throws IOException {
-        if (Files.exists(file)) return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        if (Files.exists(file)) {
+            var book = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            if (!book.has("recent")) book.add("recent", new JsonObject());
+            return book;
+        }
         var book = new JsonObject();
         book.add("favorites", new JsonObject());
         book.add("visits", new JsonObject());
+        book.add("recent", new JsonObject());
         return book;
     }
     static void save(Path file, JsonObject book) throws IOException {
@@ -49,12 +54,27 @@ final class TravelBook {
     static void arrived(ServerPlayer p, StoneRegistry.Stone stone) {
         try {
             var file = path(p); var book = load(file);
-            if (!stamp(book, stone, LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")))) return;
+            boolean first = stamp(book, stone, LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
+            var recent = book.getAsJsonObject("recent");
+            recent.remove(stone.id().toString());
+            var latest = entry(stone); latest.addProperty("date", java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+            recent.add(stone.id().toString(), latest);
+            while (recent.size() > 50) recent.remove(recent.keySet().iterator().next());
             save(file, book);
-            if (ServerPlayNetworking.canSend(p, StonePackets.Ritual.TYPE))
+            if (first && ServerPlayNetworking.canSend(p, StonePackets.Ritual.TYPE))
                 ServerPlayNetworking.send(p,new StonePackets.Ritual("stamp " + stone.name()));
         } catch (IOException | RuntimeException e) {
             p.displayClientMessage(net.minecraft.network.chat.Component.literal("已抵达，但手账记录失败"), false);
+        }
+    }
+    static void recordDeath(ServerPlayer p) {
+        try {
+            var file=path(p); var book=load(file); var death=new JsonObject();
+            death.addProperty("dim",p.serverLevel().dimension().location().toString());
+            death.addProperty("x",p.getBlockX()); death.addProperty("y",p.getBlockY()); death.addProperty("z",p.getBlockZ());
+            book.add("death",death); save(file,book);
+        } catch (IOException | RuntimeException e) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("无法保存死亡地点"),false);
         }
     }
     static void handle(ServerPlayer p, JsonObject q, String op) throws IOException {
@@ -77,7 +97,8 @@ final class TravelBook {
             save(file, book);
         }
         boolean journal = q.has("journal") && q.get("journal").getAsBoolean();
-        var entries = new ArrayList<>((journal ? book.getAsJsonObject("visits") : favorites).entrySet());
+        boolean recentMode = q.has("recent") && q.get("recent").getAsBoolean() && journal;
+        var entries = new ArrayList<>((recentMode ? book.getAsJsonObject("recent") : journal ? book.getAsJsonObject("visits") : favorites).entrySet());
         String search = q.has("search") ? q.get("search").getAsString().strip() : "";
         if (search.length() > 32) search = search.substring(0, 32);
         final String query = search.toLowerCase(Locale.ROOT);
@@ -97,7 +118,7 @@ final class TravelBook {
             rows.add(e);
         }
         var reply = new JsonObject(); reply.add("rows",rows); reply.addProperty("page",page);
-        reply.addProperty("pages",pages); reply.addProperty("journal",journal); reply.addProperty("search",search);
+        reply.addProperty("pages",pages); reply.addProperty("journal",journal); reply.addProperty("search",search); reply.addProperty("recent",recentMode);
         ServerPlayNetworking.send(p,new StonePackets.PlaceReply(reply.toString()));
     }
 }

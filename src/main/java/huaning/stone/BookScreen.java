@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 final class BookScreen extends Screen {
     final Screen parent;
-    boolean journal;
+    boolean journal, recent;
     JsonObject editing;
     JsonArray rows = new JsonArray();
     int page, pages=1;
@@ -24,12 +24,13 @@ final class BookScreen extends Screen {
         Minecraft.getInstance().setScreen(new BookScreen(parent,journal,editing));
     }
     void request(String op){
-        var q=new JsonObject(); q.addProperty("op",op); q.addProperty("page",page); q.addProperty("journal",journal); q.addProperty("search",search);
+        var q=new JsonObject(); q.addProperty("op",op); q.addProperty("page",page); q.addProperty("journal",journal); q.addProperty("recent",recent); q.addProperty("search",search);
         if(editing!=null){q.add("id",editing.get("id"));q.addProperty("note",note);}
         ClientPlayNetworking.send(new StonePackets.Place(q.toString()));
     }
     void receive(JsonObject reply){
         if(journal!=reply.get("journal").getAsBoolean())return;
+        if(reply.has("recent") && recent!=reply.get("recent").getAsBoolean())return;
         if(reply.has("search") && !search.strip().equals(reply.get("search").getAsString()))return;
         rows=reply.getAsJsonArray("rows");page=reply.get("page").getAsInt();pages=reply.get("pages").getAsInt();
         boolean searchFocused=getFocused() instanceof EditBox; editing=null;clearWidgets();layout();
@@ -51,6 +52,7 @@ final class BookScreen extends Screen {
             searchBox.setMaxLength(32); searchBox.setHint(Component.literal("搜索地点或备注"));
             searchBox.setValue(search); searchBox.setResponder(v->{search=v;page=0;request("book-list");});
             addRenderableWidget(searchBox);
+            if(journal) button(x+72,y+108,92,recent?"查看初访":"最近传送",()->{recent=!recent;page=0;request("book-list");});
             int i=0;
             for(var value:rows){
                 var row=value.getAsJsonObject();
@@ -64,13 +66,13 @@ final class BookScreen extends Screen {
             if(page>0)button(x,y+87,65,"上一页",()->{page--;request("book-list");});
             if(page+1<pages)button(x+171,y+87,65,"下一页",()->{page++;request("book-list");});
         }
-        button(x+84,y+108,68,"返回",this::onClose);
+        button(x+(journal && editing==null?168:84),y+108,68,"返回",this::onClose);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt){
         super.render(g,mx,my,dt);
-        String heading=editing!=null?"☆ 私人备注 · "+editing.get("name").getAsString():journal?"✿ 旅行手账":"☆ 我的收藏";
+        String heading=editing!=null?"☆ 私人备注 · "+editing.get("name").getAsString():journal?(recent?"✦ 最近传送":"✿ 旅行手账"):"☆ 我的收藏";
         g.drawCenteredString(font,heading,width/2,height/2-87,0xffe8b3);
-        if(editing==null && rows.isEmpty())g.drawCenteredString(font,!search.isEmpty()?"没有找到匹配的地点":journal?"成功传送到一块魔法石，即可收下第一枚花印":"在地图选中魔法石，或从广场地点详情添加收藏",width/2,height/2-16,0xe4cce9);
+        if(editing==null && rows.isEmpty())g.drawCenteredString(font,!search.isEmpty()?"没有找到匹配的地点":recent?"还没有传送记录":journal?"成功传送到一块魔法石，即可收下第一枚花印":"在地图选中魔法石，或从广场地点详情添加收藏",width/2,height/2-16,0xe4cce9);
     }
     @Override public void onClose(){minecraft.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}

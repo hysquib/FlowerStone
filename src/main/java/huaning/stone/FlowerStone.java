@@ -29,6 +29,9 @@ public final class FlowerStone implements ModInitializer {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(MAGIC_STONE));
         StoneNetwork.init();
         AtlasServer.init();
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity,source) -> {
+            if(entity instanceof net.minecraft.server.level.ServerPlayer player) TravelBook.recordDeath(player);
+        });
         ServerLifecycleEvents.SERVER_STARTING.register(StoneStorage::start);
         ServerLifecycleEvents.SERVER_STOPPING.register(StoneStorage::stop);
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {

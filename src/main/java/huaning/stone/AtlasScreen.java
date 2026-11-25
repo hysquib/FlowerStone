@@ -67,10 +67,21 @@ final class AtlasScreen extends Screen {
             if(!player)g.drawString(font,PlaceIcons.icon(p.get("name").getAsString()),a-3,b-4,color);
             if(player || Math.abs(a-mx)+Math.abs(b-my)<18)g.drawString(font,p.get("name").getAsString(),a+5,b-4,color);
         }
+        if(data!=null && data.has("death")) {
+            var death=data.getAsJsonObject("death");
+            if(dim.equals(death.get("dim").getAsString())) {
+                int dx=sx(death.get("x").getAsInt()), dz=sz(death.get("z").getAsInt());
+                if(dx>=0 && dx<width && dz>=20 && dz<height-23) {
+                    g.fill(dx-4,dz-4,dx+5,dz+5,0xffa83b66);
+                    g.drawString(font,"✝",dx-3,dz-4,0xffffeeee);
+                    if(Math.abs(dx-mx)+Math.abs(dz-my)<18) g.drawString(font,"上次死亡 Y="+death.get("y").getAsInt(),dx+7,dz-4,0xffffc8cf);
+                }
+            }
+        }
         g.fill(0,0,width,19,0xf0322045);g.drawString(font,"✦ 花柠星图  "+dim,6,6,0xffe7bb);
         g.fill(width-86,0,width,19,0xff443057);g.drawString(font,"☆ 收藏",width-82,6,0xffe7bb);g.drawString(font,"✿ 手账",width-41,6,0xffe7bb);
         g.fill(0,height-23,width,height,0xf0322045);
-        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
+        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度 · Del 清死亡点":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
         g.drawString(font,footer,5,height-15,0xffecbd);
         if(selected!=null && stoneSelected)g.drawString(font,"☆ 收藏地点",width-72,height-15,0xffe7bb);
         if(selected!=null && !stoneSelected)g.drawString(font,"邀请对方过来",width/2+4,height-15,0xffecbd);
@@ -100,13 +111,14 @@ final class AtlasScreen extends Screen {
     }
     @Override public boolean keyPressed(int code,int scan,int mods){
         if(code==GLFW.GLFW_KEY_N){Navigation.stop();return true;}
+        if(code==GLFW.GLFW_KEY_DELETE && data!=null && data.has("death")){send("clear-death");data.remove("death");return true;}
         if(key.matches(code,scan)){onClose();return true;}
         if(code==GLFW.GLFW_KEY_R){center(minecraft);refresh();return true;}
         if(code==GLFW.GLFW_KEY_TAB && data!=null){
             var dims=new TreeSet<String>();dims.add(minecraft.level.dimension().location().toString());for(var p:pins("players"))dims.add(p.get("dim").getAsString());
-            String next=dims.higher(dim);dim=next==null?dims.first():next;selected=null;data=null;
+            String next=dims.higher(dim);dim=next==null?dims.first():next;selected=null;
             for(var p:pins("players"))if(dim.equals(p.get("dim").getAsString())){x=p.get("x").getAsInt();z=p.get("z").getAsInt();break;}
-            refresh();return true;
+            data=null;refresh();return true;
         }return super.keyPressed(code,scan,mods);
     }
     @Override public boolean isPauseScreen(){return false;}
