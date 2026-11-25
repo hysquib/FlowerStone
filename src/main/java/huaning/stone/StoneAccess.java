@@ -50,7 +50,7 @@ final class StoneAccess {
         JsonObject before=data.deepCopy();
         if(op.equals("legacy"))data.remove(id);
         else {
-            JsonArray list=data.has(id)?data.getAsJsonArray(id):new JsonArray();
+            JsonArray list=op.equals("private") ? new JsonArray() : data.has(id)?data.getAsJsonArray(id):new JsonArray();
             if(target!=null){
                 String uuid=target.getUUID().toString();
                 JsonArray filtered=new JsonArray(); for(var e:list)if(!e.getAsString().equals(uuid))filtered.add(e);
