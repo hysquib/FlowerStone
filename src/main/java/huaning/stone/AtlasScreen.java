@@ -108,6 +108,19 @@ final class AtlasScreen extends Screen {
         if(button!=0)return false;x=Math.clamp(x-dx/scale,-30000000,30000000);z=Math.clamp(z-dy/scale,-30000000,30000000);return true;
     }
     @Override public boolean mouseClicked(double mx,double my,int button){
+        if(button==1 && my>=19 && my<height-23) {
+            if(hasShiftDown() && data!=null && data.has("markers")) {
+                for(var element:data.getAsJsonArray("markers")) {
+                    var marker=element.getAsJsonObject();
+                    double distance=Math.pow(sx(marker.get("x").getAsInt())-mx,2)+Math.pow(sz(marker.get("z").getAsInt())-my,2);
+                    if(distance<81 && marker.get("mine").getAsBoolean()) {
+                        var q=new JsonObject();q.addProperty("op","remove");q.add("id",marker.get("id"));send("mark "+q);return true;
+                    }
+                }
+                return true;
+            }
+            minecraft.setScreen(new MarkerEditor(this,dim,(int)Math.floor(wx(mx)),(int)Math.floor(wz(my))));return true;
+        }
         if(button!=0)return false;
         if(my<19 && mx>=width-86){BookScreen.open(this,mx>=width-43,null);return true;}
         if(my>=height-23 && mx>=width-75 && selected!=null && stoneSelected){BookScreen.open(this,false,selected);return true;}
@@ -131,6 +144,29 @@ final class AtlasScreen extends Screen {
             for(var p:pins("players"))if(dim.equals(p.get("dim").getAsString())){x=p.get("x").getAsInt();z=p.get("z").getAsInt();break;}
             data=null;refresh();return true;
         }return super.keyPressed(code,scan,mods);
+    }
+    private static final class MarkerEditor extends Screen {
+        private final AtlasScreen parent; private final String dim; private final int x,z;
+        private net.minecraft.client.gui.components.EditBox name;
+        private int icon; private boolean shared;
+        private final String[] icons={"◆","⌂","✿","★"};
+        MarkerEditor(AtlasScreen parent,String dim,int x,int z){super(Component.literal("添加地图标记"));this.parent=parent;this.dim=dim;this.x=x;this.z=z;}
+        @Override protected void init(){
+            int x0=width/2-100,y=height/2-35;
+            name=new net.minecraft.client.gui.components.EditBox(font,x0,y,200,20,Component.literal("标记名称"));
+            name.setMaxLength(24);name.setValue("新地点");addRenderableWidget(name);
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("图标: "+icons[icon]),b->{icon=(icon+1)%icons.length;b.setMessage(Component.literal("图标: "+icons[icon]));}).bounds(x0,y+25,95,20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("私人"),b->{shared=!shared;b.setMessage(Component.literal(shared?"共享":"私人"));}).bounds(x0+105,y+25,95,20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("保存"),b->{
+                var q=new JsonObject();q.addProperty("op","add");q.addProperty("name",name.getValue());
+                q.addProperty("dim",dim);q.addProperty("x",x);q.addProperty("z",z);q.addProperty("icon",icons[icon]);q.addProperty("shared",shared);
+                parent.send("mark "+q);minecraft.setScreen(parent);
+            }).bounds(x0,y+50,95,20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("取消"),b->onClose()).bounds(x0+105,y+50,95,20).build());
+        }
+        @Override public void render(GuiGraphics g,int mx,int my,float dt){super.render(g,mx,my,dt);g.drawCenteredString(font,title,width/2,height/2-50,0xffe7bb);}
+        @Override public void onClose(){minecraft.setScreen(parent);}
+        @Override public boolean isPauseScreen(){return false;}
     }
     @Override public boolean isPauseScreen(){return false;}
 }
