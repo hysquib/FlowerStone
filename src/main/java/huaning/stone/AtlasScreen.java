@@ -90,7 +90,7 @@ final class AtlasScreen extends Screen {
         g.fill(0,0,width,19,0xf0322045);g.drawString(font,"✦ 花柠星图  "+dim,6,6,0xffe7bb);
         g.fill(width-86,0,width,19,0xff443057);g.drawString(font,"☆ 收藏",width-82,6,0xffe7bb);g.drawString(font,"✿ 手账",width-41,6,0xffe7bb);
         g.fill(0,height-23,width,height,0xf0322045);
-        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度 · Del 清死亡点 · 右键标记":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
+        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度 · Del 清死亡点 · 右键标记 · V 光效":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
         g.drawString(font,footer,5,height-15,0xffecbd);
         if(selected!=null && stoneSelected)g.drawString(font,"☆ 收藏地点",width-72,height-15,0xffe7bb);
         if(selected!=null && !stoneSelected)g.drawString(font,"邀请对方过来",width/2+4,height-15,0xffecbd);
@@ -119,6 +119,7 @@ final class AtlasScreen extends Screen {
         }return true;
     }
     @Override public boolean keyPressed(int code,int scan,int mods){
+        if(code==GLFW.GLFW_KEY_V){RitualOverlay.nextStyle();minecraft.player.displayClientMessage(Component.literal("传送光效："+RitualOverlay.styleName()),true);return true;}
         if(code==GLFW.GLFW_KEY_N){Navigation.stop();return true;}
         if(code==GLFW.GLFW_KEY_DELETE && data!=null && data.has("death")){send("clear-death");data.remove("death");return true;}
         if(key.matches(code,scan)){onClose();return true;}
