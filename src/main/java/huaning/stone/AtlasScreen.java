@@ -67,6 +67,15 @@ final class AtlasScreen extends Screen {
             if(!player)g.drawString(font,PlaceIcons.icon(p.get("name").getAsString()),a-3,b-4,color);
             if(player || Math.abs(a-mx)+Math.abs(b-my)<18)g.drawString(font,p.get("name").getAsString(),a+5,b-4,color);
         }
+        if(data!=null && data.has("markers")) for(var element:data.getAsJsonArray("markers")) {
+            var marker=element.getAsJsonObject();
+            int px=sx(marker.get("x").getAsInt()), pz=sz(marker.get("z").getAsInt());
+            if(px>=0 && px<width && pz>=20 && pz<height-23) {
+                g.drawString(font,marker.get("icon").getAsString(),px-3,pz-4,0xffffafda);
+                if(Math.abs(px-mx)+Math.abs(pz-my)<18)
+                    g.drawString(font,marker.get("name").getAsString()+(marker.get("shared").getAsBoolean()?" [共享]":""),px+6,pz-4,0xffffddec);
+            }
+        }
         if(data!=null && data.has("death")) {
             var death=data.getAsJsonObject("death");
             if(dim.equals(death.get("dim").getAsString())) {
@@ -81,7 +90,7 @@ final class AtlasScreen extends Screen {
         g.fill(0,0,width,19,0xf0322045);g.drawString(font,"✦ 花柠星图  "+dim,6,6,0xffe7bb);
         g.fill(width-86,0,width,19,0xff443057);g.drawString(font,"☆ 收藏",width-82,6,0xffe7bb);g.drawString(font,"✿ 手账",width-41,6,0xffe7bb);
         g.fill(0,height-23,width,height,0xf0322045);
-        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度 · Del 清死亡点":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
+        String footer=selected==null?"拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度 · Del 清死亡点 · 右键标记":(stoneSelected?"导航到 "+selected.get("name").getAsString():"去找 "+selected.get("name").getAsString());
         g.drawString(font,footer,5,height-15,0xffecbd);
         if(selected!=null && stoneSelected)g.drawString(font,"☆ 收藏地点",width-72,height-15,0xffe7bb);
         if(selected!=null && !stoneSelected)g.drawString(font,"邀请对方过来",width/2+4,height-15,0xffecbd);

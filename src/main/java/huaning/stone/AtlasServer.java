@@ -48,6 +48,7 @@ final class AtlasServer {
     private static void handle(ServerPlayer p,String action){
         var server=p.serverLevel().getServer();
         String[] a=action.split(" ",-1);
+        if(action.startsWith("mark ")) { MapMarkers.change(p,action.substring(5)); return; }
         if(action.equals("clear-death")) {
             try { var file=TravelBook.path(p); var book=TravelBook.load(file); book.remove("death"); TravelBook.save(file,book); say(p,"已清除死亡地点"); }
             catch (java.io.IOException | RuntimeException e) { say(p,"清除死亡地点失败"); }
@@ -86,7 +87,7 @@ final class AtlasServer {
         var data=new JsonObject();
         try { var book=TravelBook.load(TravelBook.path(p)); if(book.has("death")) data.add("death",book.get("death")); }
         catch (java.io.IOException | RuntimeException e) { }
-        data.add("stones",pins);data.add("players",players);data.addProperty("more",total>120);data.addProperty("op",p.hasPermissions(2));data.addProperty("dimension",a[1]);
+        data.add("stones",pins);data.add("players",players);data.add("markers",MapMarkers.visible(p,a[1],x,z,r));data.addProperty("more",total>120);data.addProperty("op",p.hasPermissions(2));data.addProperty("dimension",a[1]);
         ServerPlayNetworking.send(p,new StonePackets.Atlas(data.toString()));
     }
     private static JsonObject pin(String name,String dim,int x,int z,String id){
