@@ -44,7 +44,7 @@ public final class StoneClient implements ClientModInitializer {
                 int index = i;
                 if (index >= list.size()) break;
                 JsonObject item = list.get(index).getAsJsonObject();
-                String label = item.get("name").getAsString() + "  (" + item.get("x").getAsInt() + ", " + item.get("z").getAsInt() + ")";
+                String label = (item.has("status") ? "["+item.get("status").getAsString()+"] " : "") + item.get("name").getAsString() + "  (" + item.get("x").getAsInt() + ", " + item.get("z").getAsInt() + ")";
                 String id = item.get("id").getAsString();
                 boolean canUnlist = plaza && data.get("moderator").getAsBoolean();
                 int rowY = top+50+i*23;

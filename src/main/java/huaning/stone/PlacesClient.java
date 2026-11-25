@@ -96,7 +96,7 @@ final class PlacesClient {
             button("返回",x+113,y+(edit?162:167),111,this::onClose);
         }
         @Override public void render(GuiGraphics g,int mx,int my,float dt){
-            super.render(g,mx,my,dt);int y=base();g.drawCenteredString(font,edit?title:Component.literal(icon+" "+name),width/2,y+5,0xffe9af);
+            super.render(g,mx,my,dt);int y=base();g.drawCenteredString(font,edit?title:Component.literal(icon+" "+name+(item.has("status")?" · "+item.get("status").getAsString():"")),width/2,y+5,0xffe9af);
             int cy=y+(edit?65:29);
             if(texture!=null)g.blit(texture,width/2-80,cy,160,90,0,0,tw,th,tw,th);
             if(texture!=null){int a=(int)(150*Math.max(0,1-(net.minecraft.Util.getMillis()-previewStart)/300.0));if(a>0)g.fill(width/2-80,cy,width/2+80,cy+90,(a<<24)|0x281936);}

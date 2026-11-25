@@ -43,15 +43,15 @@ final class StoneNetwork {
         root.addProperty("plaza", plaza);
         root.addProperty("page", page);
         root.addProperty("pages", pages);
-        root.add("entries", entries(stones.subList(from, to)));
+        root.add("entries", entries(player, stones.subList(from, to)));
         ServerPlayNetworking.send(player, new StonePackets.Menu(root.toString()));
     }
-    private static JsonArray entries(java.util.List<StoneRegistry.Stone> stones) {
+    private static JsonArray entries(ServerPlayer player, java.util.List<StoneRegistry.Stone> stones) {
         JsonArray values = new JsonArray();
         for (var stone : stones) {
             JsonObject e = new JsonObject();
             e.addProperty("id", stone.id().toString()); e.addProperty("name", stone.name());
-            e.addProperty("world", stone.location().dimension());
+            e.addProperty("world", stone.location().dimension()); e.addProperty("status", StoneActions.status(player,stone));
             e.addProperty("x", stone.location().x()); e.addProperty("y", stone.location().y()); e.addProperty("z", stone.location().z());
             values.add(e);
         }

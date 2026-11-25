@@ -47,6 +47,22 @@ final class StoneActions {
         return true;
     }
 
+    // This status is advisory: don't load chunks just to populate a menu.
+    static String status(ServerPlayer player, StoneRegistry.Stone stone) {
+        var server=player.serverLevel().getServer();
+        if(!StoneStorage.get(server).mayTravelTo(player.getUUID(),stone.id())) return "无权限";
+        var location=stone.location();
+        var dimension=ResourceLocation.tryParse(location.dimension());
+        if(dimension==null) return "维度无效";
+        var world=server.getLevel(ResourceKey.create(Registries.DIMENSION,dimension));
+        if(world==null) return "维度不可用";
+        var pos=new BlockPos(location.x(),location.y(),location.z());
+        if(!world.isInWorldBounds(pos) || !world.getWorldBorder().isWithinBounds(pos)) return "超出边界";
+        if(!world.hasChunkAt(pos)) return "未加载";
+        if(!world.getBlockState(pos).is(FlowerStone.MAGIC_STONE)) return "石碑已损坏";
+        if(!world.isEmptyBlock(pos.above()) || !world.isEmptyBlock(pos.above(2))) return "空间不足";
+        return "可用";
+    }
     static String travel(ServerPlayer player, BlockPos sourcePos, UUID targetId) {
         return checkTravel(player, sourcePos, targetId, true);
     }
