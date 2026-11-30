@@ -38,17 +38,22 @@ final class StoneRitual {
                 }
                 return age>=19;
             });
-            var it=active.values().iterator();
-            while(it.hasNext()){
-                Cast c=it.next();var p=c.player;int age=server.getTickCount()-c.start;
-                var source=p.serverLevel()==c.world?StoneActions.source(p,c.source):null;
-                boolean invalid=source==null || !source.id().equals(c.stone) || server.getPlayerList().getPlayer(p.getUUID())!=p;
-                if(!invalid && age<=20 && age%4==0)ring(p,age);
-                if(!invalid && age<100 && (age<26 || c.overlay && !covered.contains(p.getUUID())))continue;
-                it.remove();covered.remove(p.getUUID());
-                String result=invalid || age>=100?"施法中断，请重新选择传送点。":StoneActions.travel(p,c.source,c.target);
-                if(c.overlay)ServerPlayNetworking.send(p,new StonePackets.Ritual("end "+c.token));
-                p.displayClientMessage(Component.literal(result),false);
+            var it = active.values().iterator();
+            while (it.hasNext()) {
+                Cast c = it.next();
+                var p = c.player;
+                int age = server.getTickCount() - c.start;
+                boolean connected = server.getPlayerList().getPlayer(p.getUUID()) == p;
+                var source = connected && p.serverLevel() == c.world ? StoneActions.source(p, c.source) : null;
+                boolean invalid = !connected || source == null || !source.id().equals(c.stone);
+                if (!invalid && age <= 20 && age % 4 == 0) ring(p, age);
+                if (!invalid && age < 100 && (age < 26 || c.overlay && !covered.contains(p.getUUID()))) continue;
+                it.remove();
+                covered.remove(p.getUUID());
+                if (!connected) continue;
+                String result = invalid || age >= 100 ? "施法中断，请重新选择传送点。" : StoneActions.travel(p, c.source, c.target);
+                if (c.overlay) ServerPlayNetworking.send(p, new StonePackets.Ritual("end " + c.token));
+                p.displayClientMessage(Component.literal(result), false);
             }
         });
     }

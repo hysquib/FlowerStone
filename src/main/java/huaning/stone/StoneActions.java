@@ -15,8 +15,9 @@ import net.minecraft.world.level.Level;
 final class StoneActions {
     private static final double MAX_USE_DISTANCE_SQUARED = 64.0;
     private static final int COOLDOWN_TICKS = 40;
-    private static final WeakHashMap<ServerPlayer, Integer> LAST_TRAVEL = new WeakHashMap<>();
+    private static final java.util.Map<UUID, Integer> LAST_TRAVEL = new java.util.HashMap<>();
     private StoneActions() {}
+    static void clear() { LAST_TRAVEL.clear(); }
 
     static StoneRegistry.Stone source(ServerPlayer player, BlockPos pos) {
         ServerLevel world = player.serverLevel();
@@ -76,8 +77,8 @@ final class StoneActions {
         var target = registry.find(targetId).orElse(null);
         if (target != null && !StoneAccess.allowed(player,target)) return "你没有使用这块魔法石的权限。";
         if (target == null || target.id().equals(src.id())) return "请选择另一块有效的魔法石。";
-        Integer previous = LAST_TRAVEL.get(player);
-        if (previous != null && player.tickCount - previous < COOLDOWN_TICKS) return "魔力正在恢复，请稍后再试。";
+        Integer previous = LAST_TRAVEL.get(player.getUUID());
+        if (previous != null && server.getTickCount() - previous < COOLDOWN_TICKS) return "魔力正在恢复，请稍后再试。";
         ResourceLocation dim = ResourceLocation.tryParse(target.location().dimension());
         if (dim == null) return "目标维度无效。";
         ServerLevel destination = server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
@@ -89,16 +90,16 @@ final class StoneActions {
                 || !destination.isEmptyBlock(pos.above()) || !destination.isEmptyBlock(pos.above(2))) {
             return "目标魔法石已损坏或上方空间不足。";
         }
-        return complete ? move(player,destination,pos,target) : null;
+        return complete ? move(player, destination, pos, target) : null;
     }
     private static String move(ServerPlayer player, ServerLevel destination, BlockPos pos, StoneRegistry.Stone target) {
         if (!player.teleportTo(destination, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 Set.of(), player.getYRot(), player.getXRot())) return "传送失败。";
         player.fallDistance = 0;
         MagicEffects.burst(destination, pos);
-        StoneRitual.arrive(destination,pos);
-        LAST_TRAVEL.put(player, player.tickCount);
-        TravelBook.arrived(player,target);
+        StoneRitual.arrive(destination, pos);
+        LAST_TRAVEL.put(player.getUUID(), destination.getServer().getTickCount());
+        TravelBook.arrived(player, target);
         return "✦ 已传送到 " + target.name();
     }
 }

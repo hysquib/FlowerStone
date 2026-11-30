@@ -30,7 +30,14 @@ final class MagicStoneBlock extends Block {
         var location = StoneStorage.location(world, pos);
         // Clean a stale registry record when a block was replaced by external means.
         registry.removeAt(location);
-        registry.register(player.getUUID(), player.getGameProfile().getName() + "的魔法石", location);
+        String rawName = player.getGameProfile().getName().replaceAll("[\\p{Cntrl}§]", "").strip();
+        String suffix = "的魔法石";
+        int maxOwner = 32 - suffix.codePointCount(0, suffix.length());
+        if (rawName.codePointCount(0, rawName.length()) > maxOwner) {
+            rawName = rawName.substring(0, rawName.offsetByCodePoints(0, maxOwner));
+        }
+        String defaultName = rawName.isEmpty() ? "魔法石" : rawName + suffix;
+        registry.register(player.getUUID(), defaultName, location);
         StoneStorage.save(server);
     }
     @Override public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
@@ -45,13 +52,16 @@ final class MagicStoneBlock extends Block {
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
         if (!state.is(next.getBlock()) && level instanceof ServerLevel world) {
             var server = world.getServer();
-            var registry=StoneStorage.get(server);
-            var location=StoneStorage.location(world,pos);
-            var removed=registry.at(location);
-            if(registry.removeAt(location)){
+            var registry = StoneStorage.get(server);
+            var location = StoneStorage.location(world, pos);
+            var removed = registry.at(location);
+            if (registry.removeAt(location)) {
                 StoneStorage.save(server);
-                if(removed.isPresent())try{Places.store(server).remove(removed.get().id());}
-                catch(java.io.IOException e){com.mojang.logging.LogUtils.getLogger().warn("Failed to remove stone cover",e);}
+                if (removed.isPresent()) {
+                    StoneAccess.removeStone(server, removed.get().id());
+                    try { Places.store(server).remove(removed.get().id()); }
+                    catch (java.io.IOException e) { com.mojang.logging.LogUtils.getLogger().warn("Failed to remove stone cover", e); }
+                }
             }
         }
         super.onRemove(state, level, pos, next, moved);

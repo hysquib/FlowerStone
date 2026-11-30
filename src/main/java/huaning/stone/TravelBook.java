@@ -10,14 +10,31 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 final class TravelBook {
+    private static final Map<net.minecraft.server.MinecraftServer, Map<UUID, JsonObject>> CACHE = new IdentityHashMap<>();
+    static void evict(ServerPlayer player) {
+        var map = CACHE.get(player.serverLevel().getServer());
+        if (map != null) map.remove(player.getUUID());
+    }
+    static void clear(net.minecraft.server.MinecraftServer server) { CACHE.remove(server); }
     static Path path(ServerPlayer player) {
         return player.serverLevel().getServer().getWorldPath(LevelResource.ROOT)
             .resolve("data/flowerstone-books").resolve(player.getUUID() + ".json");
     }
+    static JsonObject get(ServerPlayer player) throws IOException {
+        var server = player.serverLevel().getServer();
+        var map = CACHE.computeIfAbsent(server, s -> new HashMap<>());
+        JsonObject cached = map.get(player.getUUID());
+        if (cached != null) return cached;
+        JsonObject loaded = load(path(player));
+        map.put(player.getUUID(), loaded);
+        return loaded;
+    }
     static JsonObject load(Path file) throws IOException {
         if (Files.exists(file)) {
             var book = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-            if (!book.has("recent")) book.add("recent", new JsonObject());
+            if (!book.has("favorites") || !book.get("favorites").isJsonObject()) book.add("favorites", new JsonObject());
+            if (!book.has("visits") || !book.get("visits").isJsonObject()) book.add("visits", new JsonObject());
+            if (!book.has("recent") || !book.get("recent").isJsonObject()) book.add("recent", new JsonObject());
             return book;
         }
         var book = new JsonObject();
@@ -53,32 +70,32 @@ final class TravelBook {
     }
     static void arrived(ServerPlayer p, StoneRegistry.Stone stone) {
         try {
-            var file = path(p); var book = load(file);
+            var book = get(p);
             boolean first = stamp(book, stone, LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
             var recent = book.getAsJsonObject("recent");
             recent.remove(stone.id().toString());
             var latest = entry(stone); latest.addProperty("date", java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
             recent.add(stone.id().toString(), latest);
             while (recent.size() > 50) recent.remove(recent.keySet().iterator().next());
-            save(file, book);
+            save(path(p), book);
             if (first && ServerPlayNetworking.canSend(p, StonePackets.Ritual.TYPE))
-                ServerPlayNetworking.send(p,new StonePackets.Ritual("stamp " + stone.name()));
+                ServerPlayNetworking.send(p, new StonePackets.Ritual("stamp " + stone.name()));
         } catch (IOException | RuntimeException e) {
             p.displayClientMessage(net.minecraft.network.chat.Component.literal("已抵达，但手账记录失败"), false);
         }
     }
     static void recordDeath(ServerPlayer p) {
         try {
-            var file=path(p); var book=load(file); var death=new JsonObject();
-            death.addProperty("dim",p.serverLevel().dimension().location().toString());
-            death.addProperty("x",p.getBlockX()); death.addProperty("y",p.getBlockY()); death.addProperty("z",p.getBlockZ());
-            book.add("death",death); save(file,book);
+            var book = get(p); var death = new JsonObject();
+            death.addProperty("dim", p.serverLevel().dimension().location().toString());
+            death.addProperty("x", p.getBlockX()); death.addProperty("y", p.getBlockY()); death.addProperty("z", p.getBlockZ());
+            book.add("death", death); save(path(p), book);
         } catch (IOException | RuntimeException e) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal("无法保存死亡地点"),false);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("无法保存死亡地点"), false);
         }
     }
     static void handle(ServerPlayer p, JsonObject q, String op) throws IOException {
-        var file = path(p); var book = load(file);
+        var book = get(p);
         var db = StoneStorage.get(p.serverLevel().getServer());
         var favorites = book.getAsJsonObject("favorites");
         if (op.equals("book-save") || op.equals("book-remove")) {
@@ -86,15 +103,15 @@ final class TravelBook {
             if (op.equals("book-remove")) favorites.remove(id.toString());
             else {
                 var stone = db.find(id).orElse(null);
-                if (stone == null || !db.mayTravelTo(p.getUUID(), id) || !StoneAccess.allowed(p,stone)) {
+                if (stone == null || !db.mayTravelTo(p.getUUID(), id) || !StoneAccess.allowed(p, stone)) {
                     p.displayClientMessage(net.minecraft.network.chat.Component.literal("地点已不可用"), false); return;
                 }
-                String note = q.get("note").getAsString().strip();
-                if (note.length()>32 || note.chars().anyMatch(c -> Character.isISOControl(c) || c==167)) return;
+                String note = q.has("note") ? q.get("note").getAsString().strip() : "";
+                if (note.length() > 32 || note.chars().anyMatch(c -> Character.isISOControl(c) || c == 167)) return;
                 var e = entry(stone); e.addProperty("note", note);
                 favorites.add(id.toString(), e);
             }
-            save(file, book);
+            save(path(p), book);
         }
         boolean journal = q.has("journal") && q.get("journal").getAsBoolean();
         boolean recentMode = q.has("recent") && q.get("recent").getAsBoolean() && journal;
@@ -103,24 +120,32 @@ final class TravelBook {
         if (search.length() > 32) search = search.substring(0, 32);
         final String query = search.toLowerCase(Locale.ROOT);
         if (!query.isEmpty()) entries.removeIf(pair -> {
+            if (!pair.getValue().isJsonObject()) return true;
             var entry = pair.getValue().getAsJsonObject();
             String name = entry.has("name") ? entry.get("name").getAsString() : "";
             String note = entry.has("note") ? entry.get("note").getAsString() : "";
             return !name.toLowerCase(Locale.ROOT).contains(query) && !note.toLowerCase(Locale.ROOT).contains(query);
         });
         Collections.reverse(entries);
-        int pages = Math.max(1,(entries.size()+3)/4);
-        int page = Math.clamp(q.get("page").getAsInt(),0,pages-1);
+        int pages = Math.max(1, (entries.size() + 3) / 4);
+        int requested = q.has("page") ? q.get("page").getAsInt() : 0;
+        int page = Math.clamp(requested, 0, pages - 1);
         var rows = new JsonArray();
-        for (int i=page*4;i<Math.min(entries.size(),page*4+4);i++) {
-            var pair = entries.get(i); var e = pair.getValue().getAsJsonObject().deepCopy();
-            UUID stoneId=UUID.fromString(pair.getKey());
-            var target=db.find(stoneId).orElse(null);
-            e.addProperty("available",target!=null && db.mayTravelTo(p.getUUID(), stoneId) && StoneAccess.allowed(p,target));
+        for (int i = page * 4; i < Math.min(entries.size(), page * 4 + 4); i++) {
+            var pair = entries.get(i);
+            if (!pair.getValue().isJsonObject()) continue;
+            var e = pair.getValue().getAsJsonObject().deepCopy();
+            try {
+                UUID stoneId = UUID.fromString(pair.getKey());
+                var target = db.find(stoneId).orElse(null);
+                e.addProperty("available", target != null && db.mayTravelTo(p.getUUID(), stoneId) && StoneAccess.allowed(p, target));
+            } catch (IllegalArgumentException ex) {
+                e.addProperty("available", false);
+            }
             rows.add(e);
         }
-        var reply = new JsonObject(); reply.add("rows",rows); reply.addProperty("page",page);
-        reply.addProperty("pages",pages); reply.addProperty("journal",journal); reply.addProperty("search",search); reply.addProperty("recent",recentMode);
-        ServerPlayNetworking.send(p,new StonePackets.PlaceReply(reply.toString()));
+        var reply = new JsonObject(); reply.add("rows", rows); reply.addProperty("page", page);
+        reply.addProperty("pages", pages); reply.addProperty("journal", journal); reply.addProperty("search", search); reply.addProperty("recent", recentMode);
+        ServerPlayNetworking.send(p, new StonePackets.PlaceReply(reply.toString()));
     }
 }
