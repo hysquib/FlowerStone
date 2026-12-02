@@ -61,3 +61,9 @@
 gradle clean check build
 ```
 构建产物位于 `build/libs/flowerstone-<version>.jar`。
+
+---
+
+## 📄 开源协议
+
+本项目采用 **[LGPL-3.0](LICENSE)** 协议开源：欢迎用于个人游玩、服务器及整合包；若修改本模组源码并重新分发，需同样以 LGPL-3.0 协议公开修改后的源码。
