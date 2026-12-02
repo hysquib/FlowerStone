@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":[" C ","CRC"," C "],"key":{"C":{"item":"minecraft:cobblestone"},"R":{"item":"minecraft:redstone"}},"result":{"id":"flowerstone:magic_stone","count":1}}

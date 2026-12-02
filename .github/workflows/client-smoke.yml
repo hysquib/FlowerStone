@@ -1,0 +1,47 @@
+name: Minecraft development client smoke test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Check virtual display
+        run: |
+          command -v xvfb-run
+          command -v timeout
+      - name: Start Fabric development client
+        env:
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          set +e
+          timeout 240s xvfb-run -a gradle runClient --no-daemon --console=plain > client-startup.log 2>&1
+          result=$?
+          tail -100 client-startup.log
+          if [ "$result" -eq 124 ]; then
+            echo "Client ran until the test timeout; review the log for actual startup."
+          else
+            echo "Client exited with status $result."
+          fi
+          if ! grep -q 'Sound engine started' client-startup.log; then
+            echo "Did not observe the client reaching sound engine initialization."
+            exit 1
+          fi
+      - name: Save startup log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: development-client-startup-log
+          path: client-startup.log
+          if-no-files-found: ignore
+          retention-days: 3

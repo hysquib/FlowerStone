@@ -1,8 +1,9 @@
 name: Fabric environment check
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
-  push:
-    paths:
-      - '.github/workflows/environment-check.yml'
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read

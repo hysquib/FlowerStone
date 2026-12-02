@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "minecraft-data": "^3.119.0",
+    "mineflayer": "^4.33.0"
+  }
+}

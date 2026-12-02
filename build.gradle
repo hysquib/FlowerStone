@@ -1,0 +1,31 @@
+plugins { id 'fabric-loom' version '1.7.4'; id 'maven-publish' }
+group = 'huaning'
+version = '0.5.0'
+base { archivesName = 'flowerstone' }
+repositories { mavenCentral() }
+dependencies {
+ minecraft "com.mojang:minecraft:${project.minecraft_version}"
+ mappings loom.officialMojangMappings()
+ modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+ modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
+java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+tasks.register('registryTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneRegistryTest' }
+tasks.register('persistenceTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'FlowerPersistenceTest' }
+tasks.register('snapshotTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneSnapshotStoreTest'; jvmArgs '-Djava.awt.headless=true' }
+check.dependsOn registryTest, persistenceTest, snapshotTest
+
+tasks.register('integrationDevJar', Jar) {
+    dependsOn testClasses
+    archiveClassifier = 'integration-dev'
+    from(sourceSets.test.output) { include 'huaning/stone/IntegrationTestEntrypoint.class' }
+    from('.github/test-mod') { include 'fabric.mod.json' }
+}
+tasks.register('remapIntegrationTestJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn integrationDevJar
+    inputFile = tasks.named('integrationDevJar').flatMap { it.archiveFile }
+    archiveClassifier = 'integration'
+    addNestedDependencies = false
+}
