@@ -72,4 +72,5 @@ gradle clean check build
 
 ## 📬 联系方式
 
-- **QQ**：`3596521659`（如有问题反馈、建议或合作欢迎联系）
+- **问题反馈 / 建议**：[GitHub Issues](https://github.com/hysquib/FlowerStone/issues)
+- **邮箱**：`hysquib@gmail.com`
