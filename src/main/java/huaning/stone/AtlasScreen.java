@@ -27,7 +27,9 @@ final class AtlasScreen extends Screen {
         mc.setScreen(map);
     }
     private enum PinType { STONE, PLAYER, MARKER, DEATH }
+    private record MenuItem(String label, int color, Runnable action) {}
     private PinType selectedType;
+    private boolean moreOpen;
     private int age;
     private JsonObject selected;
     private AtlasScreen(Minecraft mc) { super(Component.literal("花柠星图")); center(mc); }
@@ -124,8 +126,20 @@ final class AtlasScreen extends Screen {
         }
         g.fill(0, 0, width, 19, 0xf0322045);
         g.drawString(font, "✦ 花柠星图 · " + Navigation.dimName(dim), 6, 6, 0xffe7bb);
-        g.fill(width - 86, 0, width, 19, 0xff443057); g.drawString(font, "☆ 收藏", width - 82, 6, 0xffe7bb); g.drawString(font, "✿ 手账", width - 41, 6, 0xffe7bb);
-        if (my >= 19 && my < height - 23) {
+        int favX = width - 150, bookX = width - 108, moreX = width - 66;
+        g.fill(favX, 0, width, 19, 0xff443057);
+        if (my < 19 && mx >= favX) {
+            int hlX = mx >= moreX ? moreX : mx >= bookX ? bookX : favX;
+            int hlEnd = mx >= moreX ? width : mx >= bookX ? moreX : bookX;
+            g.fill(hlX, 0, hlEnd, 19, 0x44ffffff);
+        }
+        g.drawString(font, "☆ 收藏", favX + 4, 6, 0xffe7bb);
+        g.drawString(font, "✿ 手账", bookX + 4, 6, 0xffe7bb);
+        g.drawString(font, (moreOpen ? "▴" : "▾") + " 更多功能", moreX + 4, 6, moreOpen ? 0xffffe599 : 0xffe7bb);
+        if (data != null && data.has("pending") && data.get("pending").isJsonObject()) {
+            g.fill(width - 6, 3, width - 2, 7, 0xff72df97);
+        }
+        if (my >= 19 && my < height - 23 && (!moreOpen || mx < width - 146)) {
             int cx = (int) Math.floor(wx(mx)), cz = (int) Math.floor(wz(my));
             StringBuilder coord = new StringBuilder("坐标 ").append(cx).append(", ").append(cz);
             if ("minecraft:overworld".equals(dim)) {
@@ -145,7 +159,7 @@ final class AtlasScreen extends Screen {
         }
         g.fill(0, height - 23, width, height, 0xf0322045);
         String footer = selected == null
-                ? "拖动平移 · 滚轮缩放 · R 回到自己 · D 死亡点 · Tab 切维度 · 右键标记 · V 光效"
+                ? "拖动平移 · 滚轮缩放 · R 回到自己 · D 死亡点 · Tab 切维度 · 右键标记"
                 : switch (selectedType) {
                     case STONE, MARKER -> "导航到 " + selected.get("name").getAsString();
                     case PLAYER -> "去找 " + selected.get("name").getAsString();
@@ -158,8 +172,98 @@ final class AtlasScreen extends Screen {
             else if (selectedType == PinType.MARKER && selected.has("mine") && selected.get("mine").getAsBoolean()) g.drawString(font, "✎ 修改标记", width - 72, height - 15, 0xffe7bb);
             else if (selectedType == PinType.DEATH) g.drawString(font, "清除死亡点", width - 72, height - 15, 0xffffc8cf);
         }
-        if (selected == null && Navigation.active()) g.drawString(font, "N 取消导航", width - 70, 24, 0xffecbd);
+        if (selected == null && Navigation.active() && !moreOpen) g.drawString(font, "N 取消导航", width - 70, 24, 0xffecbd);
         if (data != null && data.has("more") && data.get("more").getAsBoolean()) g.drawString(font, "石点较多，请放大", 5, 38, 0xffecbd);
+        if (moreOpen) renderMoreMenu(g, mx, my);
+    }
+    private List<MenuItem> moreMenuItems() {
+        var items = new ArrayList<MenuItem>();
+        if (data != null && data.has("pending") && data.get("pending").isJsonObject()) {
+            var p = data.getAsJsonObject("pending");
+            String token = p.get("token").getAsString();
+            String from = p.get("from").getAsString();
+            boolean invite = p.has("invite") && p.get("invite").getAsBoolean();
+            String tag = font.plainSubstrByWidth(from, 52);
+            items.add(new MenuItem("✓ 同意" + (invite ? "前往 " : " ") + tag, 0xff72df97, () -> {
+                send("travel-accept " + token);
+                data.remove("pending");
+                moreOpen = false;
+                onClose();
+            }));
+            items.add(new MenuItem("✕ 拒绝 " + tag + " 的请求", 0xfff48484, () -> {
+                send("travel-deny " + token);
+                data.remove("pending");
+                moreOpen = false;
+            }));
+        }
+        items.add(new MenuItem("↩ 返回上次位置", 0xffffe599, () -> {
+            send("back");
+            moreOpen = false;
+            onClose();
+        }));
+        if (data != null && data.has("nearbyStone") && data.get("nearbyStone").isJsonObject()) {
+            var ns = data.getAsJsonObject("nearbyStone");
+            String sid = ns.get("id").getAsString();
+            String sname = ns.get("name").getAsString();
+            items.add(new MenuItem("🛡 附近石碑权限", 0xffc8e6ff, () -> {
+                moreOpen = false;
+                PlacesClient.access(this, sid, sname);
+            }));
+        }
+        if (data != null && data.has("death") && data.get("death").isJsonObject()) {
+            var death = data.getAsJsonObject("death");
+            items.add(new MenuItem("✝ 定位上次死亡点", 0xffffc8cf, () -> {
+                dim = death.get("dim").getAsString();
+                x = death.get("x").getAsInt();
+                z = death.get("z").getAsInt();
+                selected = death;
+                selectedType = PinType.DEATH;
+                moreOpen = false;
+                refresh();
+            }));
+        }
+        if (Navigation.active()) {
+            items.add(new MenuItem("✕ 取消当前导航", 0xffffd2a6, () -> {
+                Navigation.stop();
+                moreOpen = false;
+            }));
+        }
+        items.add(new MenuItem("✦ 光效：" + RitualOverlay.styleName(), 0xffe8d5f5, () -> {
+            RitualOverlay.nextStyle();
+            if (minecraft != null && minecraft.player != null) {
+                minecraft.player.displayClientMessage(Component.literal("传送光效：" + RitualOverlay.styleName()), true);
+            }
+        }));
+        if (data != null && data.has("op") && data.get("op").getAsBoolean()) {
+            items.add(new MenuItem("⚙ 服务器配置", 0xffa8e6cf, () -> {
+                moreOpen = false;
+                if (minecraft != null) {
+                    JsonObject cfg = data.has("config") && data.get("config").isJsonObject()
+                            ? data.getAsJsonObject("config").deepCopy() : new JsonObject();
+                    minecraft.setScreen(new ConfigScreen(this, cfg));
+                }
+            }));
+            items.add(new MenuItem("↻ 重载配置文件", 0xffd5f4e6, () -> {
+                send("cfg-reload");
+                moreOpen = false;
+                refresh();
+            }));
+        }
+        return items;
+    }
+    private void renderMoreMenu(GuiGraphics g, int mx, int my) {
+        var items = moreMenuItems();
+        int menuW = 140, itemH = 20;
+        int menuX = width - menuW - 4, menuY = 21;
+        int menuH = items.size() * itemH + 6;
+        g.fill(menuX, menuY, menuX + menuW, menuY + menuH, 0xf2221433);
+        g.renderOutline(menuX, menuY, menuW, menuH, 0xaac89b58);
+        for (int i = 0; i < items.size(); i++) {
+            int iy = menuY + 3 + i * itemH;
+            boolean hovered = mx >= menuX + 2 && mx < menuX + menuW - 2 && my >= iy && my < iy + itemH;
+            if (hovered) g.fill(menuX + 2, iy, menuX + menuW - 2, iy + itemH, 0x557b52a8);
+            g.drawString(font, font.plainSubstrByWidth(items.get(i).label(), menuW - 12), menuX + 7, iy + 6, items.get(i).color());
+        }
     }
     private void drawTile(GuiGraphics g, int cx, int cz, int[] t) {
         if (scale <= 0.125) { g.fill(sx(cx * 16), sz(cz * 16), sx(cx * 16 + 16), sz(cz * 16 + 16), t[5]); return; }
@@ -172,6 +276,27 @@ final class AtlasScreen extends Screen {
         if (button != 0) return false; x = Math.clamp(x - dx / scale, -30000000, 30000000); z = Math.clamp(z - dy / scale, -30000000, 30000000); return true;
     }
     @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0 && my < 19) {
+            int favX = width - 150, bookX = width - 108, moreX = width - 66;
+            if (mx >= moreX) { moreOpen = !moreOpen; return true; }
+            if (mx >= bookX) { moreOpen = false; BookScreen.open(this, true, null); return true; }
+            if (mx >= favX) { moreOpen = false; BookScreen.open(this, false, null); return true; }
+        }
+        if (moreOpen) {
+            var items = moreMenuItems();
+            int menuW = 140, itemH = 20;
+            int menuX = width - menuW - 4, menuY = 21;
+            int menuH = items.size() * itemH + 6;
+            if (button == 0 && mx >= menuX && mx < menuX + menuW && my >= menuY && my < menuY + menuH) {
+                int idx = (int) ((my - menuY - 3) / itemH);
+                if (idx >= 0 && idx < items.size()) {
+                    items.get(idx).action().run();
+                }
+                return true;
+            }
+            moreOpen = false;
+            return true;
+        }
         if (button == 1 && my >= 19 && my < height - 23) {
             if (data != null && data.has("markers") && data.get("markers").isJsonArray()) {
                 for (var element : data.getAsJsonArray("markers")) {
@@ -193,7 +318,6 @@ final class AtlasScreen extends Screen {
             return true;
         }
         if (button != 0) return false;
-        if (my < 19 && mx >= width - 86) { BookScreen.open(this, mx >= width - 43, null); return true; }
         if (my >= height - 23 && selected != null) {
             switch (selectedType) {
                 case STONE -> {
@@ -349,6 +473,91 @@ final class AtlasScreen extends Screen {
                     .bounds(x0 + (editId != null ? 136 : 105), y + 50, editId != null ? 64 : 95, 20).build());
         }
         @Override public void render(GuiGraphics g, int mx, int my, float dt) { super.render(g, mx, my, dt); g.drawCenteredString(font, title, width / 2, height / 2 - 50, 0xffe7bb); }
+        @Override public void onClose() { minecraft.setScreen(parent); }
+        @Override public boolean isPauseScreen() { return false; }
+    }
+    private static final class ConfigScreen extends Screen {
+        private static final int[] COOLDOWNS = { 0, 2, 5, 10, 30, 60 };
+        private static final int[] STONE_LIMITS = { 0, 3, 5, 10, 20, 50 };
+        private static final int[] EXP_COSTS = { 0, 5, 10, 20, 50, 100 };
+        private final AtlasScreen parent;
+        private int cooldown;
+        private boolean crossDim, playerTp, showOthers, protectStones;
+        private int maxStones, expCost;
+        ConfigScreen(AtlasScreen parent, JsonObject cfg) {
+            super(Component.literal("✦ 服务器配置"));
+            this.parent = parent;
+            this.cooldown = cfg.has("teleportCooldownSeconds") ? cfg.get("teleportCooldownSeconds").getAsInt() : 2;
+            this.crossDim = !cfg.has("allowCrossDimension") || cfg.get("allowCrossDimension").getAsBoolean();
+            this.playerTp = !cfg.has("allowPlayerTeleport") || cfg.get("allowPlayerTeleport").getAsBoolean();
+            this.showOthers = !cfg.has("showOtherPlayersOnAtlas") || cfg.get("showOtherPlayersOnAtlas").getAsBoolean();
+            this.protectStones = !cfg.has("protectStonesFromNonOwners") || cfg.get("protectStonesFromNonOwners").getAsBoolean();
+            this.maxStones = cfg.has("maxStonesPerPlayer") ? cfg.get("maxStonesPerPlayer").getAsInt() : 0;
+            this.expCost = cfg.has("teleportExpCost") ? cfg.get("teleportExpCost").getAsInt() : 0;
+        }
+        private static int nextOption(int current, int[] options) {
+            for (int i = 0; i < options.length; i++) if (options[i] > current) return options[i];
+            return options[0];
+        }
+        @Override protected void init() {
+            int x0 = width / 2 - 120, y = Math.max(24, height / 2 - 86);
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("跨维度传送：" + (crossDim ? "开" : "关")),
+                    b -> { crossDim = !crossDim; b.setMessage(Component.literal("跨维度传送：" + (crossDim ? "开" : "关"))); }
+            ).bounds(x0, y, 118, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("玩家互传：" + (playerTp ? "开" : "关")),
+                    b -> { playerTp = !playerTp; b.setMessage(Component.literal("玩家互传：" + (playerTp ? "开" : "关"))); }
+            ).bounds(x0 + 122, y, 118, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("星图显示他人：" + (showOthers ? "开" : "关")),
+                    b -> { showOthers = !showOthers; b.setMessage(Component.literal("星图显示他人：" + (showOthers ? "开" : "关"))); }
+            ).bounds(x0, y + 24, 118, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("防破坏保护：" + (protectStones ? "开" : "关")),
+                    b -> { protectStones = !protectStones; b.setMessage(Component.literal("防破坏保护：" + (protectStones ? "开" : "关"))); }
+            ).bounds(x0 + 122, y + 24, 118, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("传送冷却：" + cooldown + " 秒"),
+                    b -> { cooldown = nextOption(cooldown, COOLDOWNS); b.setMessage(Component.literal("传送冷却：" + cooldown + " 秒")); }
+            ).bounds(x0, y + 52, 240, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("单人石碑上限：" + (maxStones <= 0 ? "不限" : maxStones + " 块")),
+                    b -> { maxStones = nextOption(maxStones, STONE_LIMITS); b.setMessage(Component.literal("单人石碑上限：" + (maxStones <= 0 ? "不限" : maxStones + " 块"))); }
+            ).bounds(x0, y + 76, 240, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.literal("传送经验消耗：" + (expCost <= 0 ? "免费" : expCost + " 点")),
+                    b -> { expCost = nextOption(expCost, EXP_COSTS); b.setMessage(Component.literal("传送经验消耗：" + (expCost <= 0 ? "免费" : expCost + " 点"))); }
+            ).bounds(x0, y + 100, 240, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("保存并生效"), b -> {
+                var q = new JsonObject();
+                q.addProperty("teleportCooldownSeconds", cooldown);
+                q.addProperty("allowCrossDimension", crossDim);
+                q.addProperty("allowPlayerTeleport", playerTp);
+                q.addProperty("showOtherPlayersOnAtlas", showOthers);
+                q.addProperty("protectStonesFromNonOwners", protectStones);
+                q.addProperty("maxStonesPerPlayer", maxStones);
+                q.addProperty("teleportExpCost", expCost);
+                parent.send("cfg-set " + q);
+                parent.refresh();
+                onClose();
+            }).bounds(x0, y + 130, 88, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("重载文件"), b -> {
+                parent.send("cfg-reload");
+                parent.refresh();
+                onClose();
+            }).bounds(x0 + 92, y + 130, 74, 20).build());
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("返回"), b -> onClose())
+                    .bounds(x0 + 170, y + 130, 70, 20).build());
+        }
+        @Override public void render(GuiGraphics g, int mx, int my, float dt) {
+            g.fill(0, 0, width, height, 0xE0120923);
+            int x0 = width / 2 - 128, y = Math.max(24, height / 2 - 86) - 22;
+            g.fill(x0, y, x0 + 256, y + 180, 0x991C0E34);
+            g.renderOutline(x0, y, 256, 180, 0x88C89B58);
+            super.render(g, mx, my, dt);
+            g.drawCenteredString(font, title, width / 2, y + 7, 0xffe7bb);
+        }
         @Override public void onClose() { minecraft.setScreen(parent); }
         @Override public boolean isPauseScreen() { return false; }
     }

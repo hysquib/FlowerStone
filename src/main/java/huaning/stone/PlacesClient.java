@@ -74,6 +74,7 @@ final class PlacesClient {
         var page = new PlacePage(parent, source, item, false); Minecraft.getInstance().setScreen(page); page.request("view");
     }
     static void edit(Screen parent, JsonObject source) { Minecraft.getInstance().setScreen(new PlacePage(parent, source, null, true)); }
+    static void access(Screen parent, String id, String label) { Minecraft.getInstance().setScreen(new AccessPage(parent, id, label)); }
     private static final class PlacePage extends Screen {
         final Screen parent; final JsonObject source, item; final boolean edit; final String id;
         String name, icon, status; EditBox field; byte[] pending; ResourceLocation texture; int tw, th; long previewStart;

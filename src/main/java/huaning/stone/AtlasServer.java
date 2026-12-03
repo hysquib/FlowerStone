@@ -112,6 +112,35 @@ final class AtlasServer {
             MapMarkers.change(p, action.substring(5));
             return;
         }
+        if (action.equals("back")) {
+            if (tick - sends.getOrDefault(pid, -100) < 10) return;
+            sends.put(pid, tick);
+            say(p, StoneActions.back(p));
+            return;
+        }
+        if (a.length == 2 && (a[0].equals("travel-accept") || a[0].equals("travel-deny"))) {
+            if (tick - sends.getOrDefault(pid, -100) < 5) return;
+            sends.put(pid, tick);
+            decide(p, a[0].equals("travel-accept") ? "accept" : "deny", a[1]);
+            return;
+        }
+        if (action.equals("cfg-reload")) {
+            if (!p.hasPermissions(2)) return;
+            boolean ok = FlowerConfig.reload();
+            say(p, ok ? "✦ FlowerStone 配置已重载。" : "⚠ FlowerStone 配置重载失败，已保留当前配置。");
+            return;
+        }
+        if (action.startsWith("cfg-set ")) {
+            if (!p.hasPermissions(2)) return;
+            try {
+                var obj = JsonParser.parseString(action.substring(8)).getAsJsonObject();
+                boolean ok = FlowerConfig.updateFromJson(obj);
+                say(p, ok ? "✦ 服务器配置已保存并生效。" : "⚠ 服务器配置保存失败。");
+            } catch (RuntimeException e) {
+                say(p, "⚠ 配置格式无效。");
+            }
+            return;
+        }
         if (action.equals("clear-death")) {
             try {
                 var book = TravelBook.get(p);
@@ -181,8 +210,32 @@ final class AtlasServer {
         } catch (java.io.IOException | RuntimeException e) {
             com.mojang.logging.LogUtils.getLogger().warn("Failed to read travel book for {}", p.getGameProfile().getName(), e);
         }
+        var nearby = StoneAccess.nearby(p);
+        if (nearby != null) {
+            var ns = new JsonObject();
+            ns.addProperty("id", nearby.id().toString());
+            ns.addProperty("name", nearby.name());
+            data.add("nearbyStone", ns);
+        }
+        long now = System.nanoTime();
+        pruneExpired(now);
+        for (var req : requests.values()) {
+            if (req.to.equals(pid) && req.expires >= now) {
+                var sender = server.getPlayerList().getPlayer(req.from);
+                if (sender != null) {
+                    var pr = new JsonObject();
+                    pr.addProperty("token", req.token.toString());
+                    pr.addProperty("from", sender.getGameProfile().getName());
+                    pr.addProperty("invite", req.invite);
+                    data.add("pending", pr);
+                    break;
+                }
+            }
+        }
+        boolean isOp = p.hasPermissions(2);
+        if (isOp) data.add("config", FlowerConfig.toJson(cfg));
         data.add("stones", pins); data.add("players", players); data.add("markers", MapMarkers.visible(p, a[1], x, z, r));
-        data.addProperty("more", total > 120); data.addProperty("op", p.hasPermissions(2)); data.addProperty("dimension", a[1]);
+        data.addProperty("more", total > 120); data.addProperty("op", isOp); data.addProperty("dimension", a[1]);
         ServerPlayNetworking.send(p, new StonePackets.Atlas(data.toString()));
     }
     private static JsonObject pin(String name, String dim, int x, int z, String id) {

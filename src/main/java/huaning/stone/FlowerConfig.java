@@ -100,8 +100,7 @@ final class FlowerConfig {
         return cfg;
     }
 
-    static void save(Path file, FlowerConfig cfg) throws IOException {
-        Files.createDirectories(file.toAbsolutePath().getParent());
+    static JsonObject toJson(FlowerConfig cfg) {
         JsonObject obj = new JsonObject();
         obj.addProperty("teleportCooldownSeconds", cfg.teleportCooldownSeconds);
         obj.addProperty("allowCrossDimension", cfg.allowCrossDimension);
@@ -110,6 +109,32 @@ final class FlowerConfig {
         obj.addProperty("protectStonesFromNonOwners", cfg.protectStonesFromNonOwners);
         obj.addProperty("maxStonesPerPlayer", cfg.maxStonesPerPlayer);
         obj.addProperty("teleportExpCost", cfg.teleportExpCost);
+        return obj;
+    }
+
+    static boolean updateFromJson(JsonObject obj) {
+        FlowerConfig next = new FlowerConfig();
+        FlowerConfig base = current;
+        next.teleportCooldownSeconds = clampInt(obj, "teleportCooldownSeconds", base.teleportCooldownSeconds, 0, 300);
+        next.allowCrossDimension = readBool(obj, "allowCrossDimension", base.allowCrossDimension);
+        next.allowPlayerTeleport = readBool(obj, "allowPlayerTeleport", base.allowPlayerTeleport);
+        next.showOtherPlayersOnAtlas = readBool(obj, "showOtherPlayersOnAtlas", base.showOtherPlayersOnAtlas);
+        next.protectStonesFromNonOwners = readBool(obj, "protectStonesFromNonOwners", base.protectStonesFromNonOwners);
+        next.maxStonesPerPlayer = clampInt(obj, "maxStonesPerPlayer", base.maxStonesPerPlayer, 0, 1000);
+        next.teleportExpCost = clampInt(obj, "teleportExpCost", base.teleportExpCost, 0, 10000);
+        try {
+            save(defaultPath(), next);
+            current = next;
+            return true;
+        } catch (IOException e) {
+            LOGGER.warn("Failed to save FlowerStone config", e);
+            return false;
+        }
+    }
+
+    static void save(Path file, FlowerConfig cfg) throws IOException {
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        JsonObject obj = toJson(cfg);
         Path tmp = Files.createTempFile(file.toAbsolutePath().getParent(), "flowerconfig-", ".tmp");
         try {
             Files.writeString(tmp, GSON.toJson(obj) + "\n");

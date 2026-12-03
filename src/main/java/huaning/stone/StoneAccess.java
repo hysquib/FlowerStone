@@ -47,7 +47,7 @@ final class StoneAccess {
         }
         return false;
     }
-    private static StoneRegistry.Stone nearby(ServerPlayer p) {
+    static StoneRegistry.Stone nearby(ServerPlayer p) {
         return StoneStorage.get(p.serverLevel().getServer()).personal(p.getUUID()).stream()
             .filter(s -> s.owner().equals(p.getUUID()) && s.location().dimension().equals(p.serverLevel().dimension().location().toString()))
             .filter(s -> p.distanceToSqr(s.location().x() + .5, s.location().y() + .5, s.location().z() + .5) <= 64)
