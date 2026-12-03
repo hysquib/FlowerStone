@@ -114,11 +114,38 @@ final class AtlasScreen extends Screen {
                 }
             }
         }
-        g.fill(0, 0, width, 19, 0xf0322045); g.drawString(font, "✦ 花柠星图  " + dim, 6, 6, 0xffe7bb);
+        if (selected != null && selected.has("x") && selected.has("z") && selected.has("dim") && dim.equals(selected.get("dim").getAsString())) {
+            int selX = sx(selected.get("x").getAsInt()), selZ = sz(selected.get("z").getAsInt());
+            if (selX >= 0 && selX < width && selZ >= 20 && selZ < height - 23) {
+                double pulse = (net.minecraft.Util.getMillis() % 1200L) / 1200.0;
+                int r = 6 + (int) (Math.sin(pulse * Math.PI) * 2);
+                g.renderOutline(selX - r, selZ - r, r * 2 + 1, r * 2 + 1, 0xffffe599);
+            }
+        }
+        g.fill(0, 0, width, 19, 0xf0322045);
+        g.drawString(font, "✦ 花柠星图 · " + Navigation.dimName(dim), 6, 6, 0xffe7bb);
         g.fill(width - 86, 0, width, 19, 0xff443057); g.drawString(font, "☆ 收藏", width - 82, 6, 0xffe7bb); g.drawString(font, "✿ 手账", width - 41, 6, 0xffe7bb);
+        if (my >= 19 && my < height - 23) {
+            int cx = (int) Math.floor(wx(mx)), cz = (int) Math.floor(wz(my));
+            StringBuilder coord = new StringBuilder("坐标 ").append(cx).append(", ").append(cz);
+            if ("minecraft:overworld".equals(dim)) {
+                coord.append("  |  下界 ").append(Math.floorDiv(cx, 8)).append(", ").append(Math.floorDiv(cz, 8));
+            } else if ("minecraft:the_nether".equals(dim)) {
+                coord.append("  |  主世界 ").append(cx * 8).append(", ").append(cz * 8);
+            }
+            if (minecraft != null && minecraft.player != null && minecraft.level != null
+                    && dim.equals(minecraft.level.dimension().location().toString())) {
+                long dist = Math.round(Math.hypot(cx - minecraft.player.getX(), cz - minecraft.player.getZ()));
+                coord.append("  · ").append(dist).append(" 格");
+            }
+            String coordText = coord.toString();
+            int cw = font.width(coordText) + 10;
+            g.fill(4, 21, 4 + cw, 34, 0xb8241634);
+            g.drawString(font, coordText, 9, 24, 0xffe8d5f5);
+        }
         g.fill(0, height - 23, width, height, 0xf0322045);
         String footer = selected == null
-                ? "拖动平移 · 滚轮缩放 · R 回到自己 · Tab 切换维度 · Del 清死亡点 · 右键标记 · V 光效"
+                ? "拖动平移 · 滚轮缩放 · R 回到自己 · D 死亡点 · Tab 切维度 · 右键标记 · V 光效"
                 : switch (selectedType) {
                     case STONE, MARKER -> "导航到 " + selected.get("name").getAsString();
                     case PLAYER -> "去找 " + selected.get("name").getAsString();
@@ -132,7 +159,7 @@ final class AtlasScreen extends Screen {
             else if (selectedType == PinType.DEATH) g.drawString(font, "清除死亡点", width - 72, height - 15, 0xffffc8cf);
         }
         if (selected == null && Navigation.active()) g.drawString(font, "N 取消导航", width - 70, 24, 0xffecbd);
-        if (data != null && data.has("more") && data.get("more").getAsBoolean()) g.drawString(font, "石点较多，请放大", 5, 22, 0xffecbd);
+        if (data != null && data.has("more") && data.get("more").getAsBoolean()) g.drawString(font, "石点较多，请放大", 5, 38, 0xffecbd);
     }
     private void drawTile(GuiGraphics g, int cx, int cz, int[] t) {
         if (scale <= 0.125) { g.fill(sx(cx * 16), sz(cz * 16), sx(cx * 16 + 16), sz(cz * 16 + 16), t[5]); return; }
@@ -243,6 +270,16 @@ final class AtlasScreen extends Screen {
         if (code == GLFW.GLFW_KEY_DELETE && data != null && data.has("death")) { send("clear-death"); data.remove("death"); if (selectedType == PinType.DEATH) selected = null; return true; }
         if (key.matches(code, scan)) { onClose(); return true; }
         if (code == GLFW.GLFW_KEY_R && minecraft != null) { center(minecraft); refresh(); return true; }
+        if (code == GLFW.GLFW_KEY_D && data != null && data.has("death") && data.get("death").isJsonObject()) {
+            var death = data.getAsJsonObject("death");
+            dim = death.get("dim").getAsString();
+            x = death.get("x").getAsInt();
+            z = death.get("z").getAsInt();
+            selected = death;
+            selectedType = PinType.DEATH;
+            refresh();
+            return true;
+        }
         if (code == GLFW.GLFW_KEY_TAB && minecraft != null && minecraft.level != null) {
             var dims = new TreeSet<String>();
             dims.add(minecraft.level.dimension().location().toString());

@@ -27,16 +27,24 @@ public final class FlowerStone implements ModInitializer {
         Registry.register(BuiltInRegistries.BLOCK, id, MAGIC_STONE);
         Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(MAGIC_STONE, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(MAGIC_STONE));
+        FlowerConfig.init();
         StoneNetwork.init();
         AtlasServer.init();
         StoneAccess.init();
-        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity,source) -> {
-            if(entity instanceof net.minecraft.server.level.ServerPlayer player) TravelBook.recordDeath(player);
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((dispatcher, access, env) ->
+                dispatcher.register(net.minecraft.commands.Commands.literal("flowerback").executes(ctx -> {
+                    var player = ctx.getSource().getPlayerOrException();
+                    player.displayClientMessage(Component.literal(StoneActions.back(player)), false);
+                    return 1;
+                })));
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof net.minecraft.server.level.ServerPlayer player) TravelBook.recordDeath(player);
         });
         ServerLifecycleEvents.SERVER_STARTING.register(server -> { StoneStorage.start(server); StoneAccess.start(server); });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> { StoneStorage.stop(server); StoneAccess.stop(server); });
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (!state.is(MAGIC_STONE) || !(world instanceof ServerLevel serverWorld)) return true;
+            if (!FlowerConfig.get().protectStonesFromNonOwners) return true;
             var stone = StoneStorage.get(serverWorld.getServer()).at(StoneStorage.location(serverWorld, pos));
             if (stone.isPresent() && !stone.get().owner().equals(player.getUUID()) && !player.hasPermissions(2)) {
                 player.displayClientMessage(Component.literal("这块魔法石属于其他玩家，只有主人或管理员可以破坏。"), true);

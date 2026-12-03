@@ -1,16 +1,20 @@
 package huaning.stone;
 
+import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
 
 final class StoneStorage {
-    private static final Map<MinecraftServer, StoneRegistry> REGISTRIES = new IdentityHashMap<>();
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Map<MinecraftServer, StoneRegistry> REGISTRIES = Collections.synchronizedMap(new IdentityHashMap<>());
     private StoneStorage() {}
     static StoneRegistry.Location location(ServerLevel world, BlockPos pos) {
         return new StoneRegistry.Location(world.dimension().location().toString(), pos.getX(), pos.getY(), pos.getZ());
@@ -29,11 +33,13 @@ final class StoneStorage {
     }
     static void save(MinecraftServer server) {
         try { get(server).save(path(server)); }
-        catch (IOException e) { throw new IllegalStateException("FlowerStone data could not be saved", e); }
+        catch (IOException e) { LOGGER.error("Failed to save FlowerStone data to {}", path(server), e); }
     }
     static void stop(MinecraftServer server) {
-        if (REGISTRIES.containsKey(server)) {
-            try { save(server); } finally { REGISTRIES.remove(server); }
+        StoneRegistry registry = REGISTRIES.remove(server);
+        if (registry != null) {
+            try { registry.save(path(server)); }
+            catch (IOException e) { LOGGER.error("Failed to save FlowerStone data on shutdown", e); }
         }
     }
 }

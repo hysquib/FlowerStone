@@ -74,11 +74,15 @@ final class AtlasServer {
             say(from, "当前无法传送");
             return;
         }
+        if (!FlowerConfig.get().allowCrossDimension && !from.hasPermissions(2) && from.serverLevel() != world) {
+            say(from, "服务器当前未开启跨维度传送");
+            return;
+        }
         var targetPos = to.blockPosition();
         double tx = to.getX(), ty = to.getY(), tz = to.getZ();
         boolean adjusted = false;
-        if (!isSafePlayerPos(world, targetPos, to.onGround())) {
-            var safe = findSafeSpot(world, targetPos);
+        if (!StoneActions.isSafePlayerPos(world, targetPos, to.onGround())) {
+            var safe = StoneActions.findSafeSpot(world, targetPos);
             if (safe == null) {
                 say(from, "目标当前位置不安全（半空或岩浆附近），已取消传送");
                 say(to, "你当前位置不安全，已取消对方的传送");
@@ -89,50 +93,16 @@ final class AtlasServer {
             tz = safe.getZ() + 0.5;
             adjusted = true;
         }
+        StoneActions.recordBack(from);
         if (from.teleportTo(world, tx, ty, tz, Set.of(), from.getYRot(), from.getXRot())) {
             from.fallDistance = 0;
             say(from, (adjusted ? "目标位置较危险，已微调至安全位置 · " : "") + "已传送到 " + to.getGameProfile().getName());
             say(to, from.getGameProfile().getName() + " 已传送到你身边");
         }
     }
-    private static boolean isSafePlayerPos(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos pos, boolean onGround) {
-        if (!world.isInWorldBounds(pos) || !world.getWorldBorder().isWithinBounds(pos)) return false;
-        if (isHazard(world, pos) || isHazard(world, pos.above()) || isLava(world, pos.below())) return false;
-        if (onGround) return true;
-        return !world.getBlockState(pos.below()).getCollisionShape(world, pos.below()).isEmpty()
-                || !world.getBlockState(pos.below(2)).getCollisionShape(world, pos.below(2)).isEmpty();
-    }
-    private static net.minecraft.core.BlockPos findSafeSpot(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos center) {
-        net.minecraft.core.BlockPos best = null;
-        double bestDist = Double.MAX_VALUE;
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int dy = -3; dy <= 2; dy++) {
-                    var p = center.offset(dx, dy, dz);
-                    if (!world.isInWorldBounds(p) || !world.getWorldBorder().isWithinBounds(p)) continue;
-                    if (isHazard(world, p) || isHazard(world, p.above()) || isLava(world, p.below())) continue;
-                    if (!world.getBlockState(p).getCollisionShape(world, p).isEmpty()) continue;
-                    if (!world.getBlockState(p.above()).getCollisionShape(world, p.above()).isEmpty()) continue;
-                    if (world.getBlockState(p.below()).getCollisionShape(world, p.below()).isEmpty()) continue;
-                    double dist = dx * dx + dy * dy + dz * dz;
-                    if (dist < bestDist) { bestDist = dist; best = p; }
-                }
-            }
-        }
-        return best;
-    }
-    private static boolean isLava(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos pos) {
-        return world.getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA);
-    }
-    private static boolean isHazard(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos pos) {
-        var state = world.getBlockState(pos);
-        return isLava(world, pos)
-                || state.is(net.minecraft.world.level.block.Blocks.FIRE)
-                || state.is(net.minecraft.world.level.block.Blocks.SOUL_FIRE)
-                || state.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK);
-    }
     private static void handle(ServerPlayer p, String action) {
         var server = p.serverLevel().getServer();
+        var cfg = FlowerConfig.get();
         int tick = server.getTickCount();
         UUID pid = p.getUUID();
         String[] a = action.split(" ", -1);
@@ -154,7 +124,12 @@ final class AtlasServer {
             return;
         }
         if (a.length == 2 && (a[0].equals("go") || a[0].equals("invite"))) {
-            if (tick - sends.getOrDefault(pid, -100) < 40) return;
+            if (!cfg.allowPlayerTeleport && !p.hasPermissions(2)) {
+                say(p, "服务器当前未开启玩家互传功能");
+                return;
+            }
+            int cd = Math.max(20, cfg.cooldownTicks());
+            if (tick - sends.getOrDefault(pid, -1000) < cd) return;
             sends.put(pid, tick);
             UUID id;
             try { id = UUID.fromString(a[1]); }
@@ -183,9 +158,10 @@ final class AtlasServer {
         double x, z, r;
         try { x = Integer.parseInt(a[2]); z = Integer.parseInt(a[3]); r = Math.clamp(Integer.parseInt(a[4]), 16, 30_000_000); }
         catch (NumberFormatException e) { return; }
+        boolean showOthers = cfg.showOtherPlayersOnAtlas || p.hasPermissions(2);
         JsonArray pins = new JsonArray(), players = new JsonArray();
         for (var q : server.getPlayerList().getPlayers()) {
-            if (q.isSpectator() && q != p) continue;
+            if (q != p && (!showOthers || q.isSpectator())) continue;
             players.add(pin(q.getGameProfile().getName(), q.serverLevel().dimension().location().toString(), q.getBlockX(), q.getBlockZ(), q.getUUID().toString()));
         }
         var db = StoneStorage.get(server);

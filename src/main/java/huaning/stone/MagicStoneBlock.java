@@ -28,6 +28,16 @@ final class MagicStoneBlock extends Block {
         var server = world.getServer();
         var registry = StoneStorage.get(server);
         var location = StoneStorage.location(world, pos);
+        int limit = FlowerConfig.get().maxStonesPerPlayer;
+        if (limit > 0 && !player.hasPermissions(2) && registry.countOwned(player.getUUID()) >= limit) {
+            world.removeBlock(pos, false);
+            if (!player.isCreative()) {
+                var refund = new ItemStack(FlowerStone.MAGIC_STONE);
+                if (!player.getInventory().add(refund)) player.drop(refund, false);
+            }
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("你最多只能放置 " + limit + " 块魔法石。"), true);
+            return;
+        }
         // Clean a stale registry record when a block was replaced by external means.
         registry.removeAt(location);
         String rawName = player.getGameProfile().getName().replaceAll("[\\p{Cntrl}§]", "").strip();

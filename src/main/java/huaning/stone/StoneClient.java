@@ -68,11 +68,15 @@ public final class StoneClient implements ClientModInitializer {
             JsonArray list = data.getAsJsonArray("entries");
             int perPage = 5;
             int pages = Math.max(1, data.get("pages").getAsInt());
+            String currentDim = data.has("dim") ? data.get("dim").getAsString() : "";
             for (int i = 0; i < perPage; i++) {
                 if (i >= list.size()) break;
                 JsonObject item = list.get(i).getAsJsonObject();
                 boolean fav = item.has("fav") && item.get("fav").getAsBoolean();
+                String itemDim = item.has("world") ? item.get("world").getAsString() : "";
+                String dimTag = !itemDim.isEmpty() && !itemDim.equals(currentDim) ? "[" + Navigation.dimName(itemDim) + "] " : "";
                 String label = (fav ? "★ " : "")
+                        + dimTag
                         + (item.has("status") ? "[" + item.get("status").getAsString() + "] " : "")
                         + item.get("name").getAsString() + "  (" + item.get("x").getAsInt() + ", " + item.get("z").getAsInt() + ")";
                 String id = item.get("id").getAsString();

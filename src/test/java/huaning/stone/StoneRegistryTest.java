@@ -38,10 +38,24 @@ public final class StoneRegistryTest {
   check(partial.has("favorites") && partial.has("visits") && partial.has("recent"));
   var s3 = r.register(owner, "  星光镇  ", new StoneRegistry.Location("minecraft:overworld", 10, 64, 10));
   check(s3.name().equals("星光镇"));
+  check(r.countOwned(owner) == 1 && r.countOwned(visitor) == 0);
   r.rename(owner, s3.id(), "  新星光镇  ");
   check(r.find(s3.id()).orElseThrow().name().equals("新星光镇"));
   try { r.rename(owner, s3.id(), "§c非法名"); throw new AssertionError("accepted section sign"); } catch (IllegalArgumentException expected) {}
   try { r.register(owner, "bad\nname", new StoneRegistry.Location("minecraft:overworld", 11, 64, 11)); throw new AssertionError("accepted control char"); } catch (IllegalArgumentException expected) {}
+  var cfgFile = java.nio.file.Files.createTempDirectory("flower-cfg").resolve("flowerstone.json");
+  var cfgDefault = FlowerConfig.load(cfgFile);
+  check(cfgDefault.teleportCooldownSeconds == 2 && cfgDefault.allowCrossDimension && cfgDefault.protectStonesFromNonOwners);
+  cfgDefault.teleportCooldownSeconds = 10;
+  cfgDefault.allowCrossDimension = false;
+  cfgDefault.maxStonesPerPlayer = 5;
+  cfgDefault.teleportExpCost = 25;
+  FlowerConfig.save(cfgFile, cfgDefault);
+  var cfgReloaded = FlowerConfig.load(cfgFile);
+  check(cfgReloaded.teleportCooldownSeconds == 10 && !cfgReloaded.allowCrossDimension && cfgReloaded.maxStonesPerPlayer == 5 && cfgReloaded.teleportExpCost == 25);
+  java.nio.file.Files.writeString(cfgFile, "{\"teleportCooldownSeconds\": 9999, \"maxStonesPerPlayer\": -5}");
+  var cfgClamped = FlowerConfig.load(cfgFile);
+  check(cfgClamped.teleportCooldownSeconds == 300 && cfgClamped.maxStonesPerPlayer == 0);
   System.out.println("StoneRegistry permission, location and deletion checks passed");
  }
  private static void check(boolean ok) { if(!ok) throw new AssertionError(); }

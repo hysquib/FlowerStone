@@ -87,6 +87,13 @@ public final class StoneRegistry {
         return result;
     }
     public synchronized List<Stone> publicStones() { return stones.values().stream().filter(Stone::shared).toList(); }
+    public synchronized int countOwned(UUID owner) {
+        int count = 0;
+        for (Stone s : stones.values()) {
+            if (s.owner().equals(owner)) count++;
+        }
+        return count;
+    }
     /** Recheck at teleport time, not just when a menu was opened. */
     public synchronized boolean mayTravelTo(UUID player, UUID id) {
         Stone s = stones.get(id);
