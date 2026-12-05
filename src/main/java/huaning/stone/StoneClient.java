@@ -15,10 +15,11 @@ public final class StoneClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         AtlasScreen.register();
         RitualOverlay.init();
-        PlacesClient.init(); Navigation.init();
+        PlacesClient.init(); Navigation.init(); ClientState.init();
         ClientPlayNetworking.registerGlobalReceiver(StonePackets.Menu.TYPE, (payload, context) ->
             context.client().execute(() -> {
                 try { var menu=JsonParser.parseString(payload.json()).getAsJsonObject();
+                    ClientState.INSTANCE.onMenu(menu);
                     if(menu.has("focus") && menu.get("focus").getAsBoolean())AtlasScreen.focus(menu.get("dim").getAsString(),menu.get("x").getAsInt(),menu.get("z").getAsInt());
                     else context.client().setScreen(new StoneScreen(menu)); }
                 catch (RuntimeException ignored) { }

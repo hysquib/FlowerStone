@@ -48,12 +48,14 @@ final class AtlasScreen extends Screen {
             while (key.consumeClick()) if (mc.screen == null && mc.player != null && mc.level != null) mc.setScreen(new AtlasScreen(mc));
         });
         ClientPlayNetworking.registerGlobalReceiver(StonePackets.Atlas.TYPE, (p, c) -> c.client().execute(() -> {
-            if (c.client().screen instanceof AtlasScreen screen) {
-                try {
-                    var reply = JsonParser.parseString(p.json()).getAsJsonObject();
-                    if (reply.has("dimension") && screen.dim.equals(reply.get("dimension").getAsString())) screen.data = reply;
-                } catch (RuntimeException ignored) { }
-            }
+            try {
+                var reply = JsonParser.parseString(p.json()).getAsJsonObject();
+                ClientState.INSTANCE.onAtlas(reply);
+                if (c.client().screen instanceof AtlasScreen screen
+                        && reply.has("dimension") && screen.dim.equals(reply.get("dimension").getAsString())) {
+                    screen.data = reply;
+                }
+            } catch (RuntimeException ignored) { }
         }));
     }
     private void send(String msg) { if (ClientPlayNetworking.canSend(StonePackets.AtlasAction.TYPE)) ClientPlayNetworking.send(new StonePackets.AtlasAction(msg)); }

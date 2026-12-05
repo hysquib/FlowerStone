@@ -65,6 +65,7 @@ final class AtlasServer {
             say(from, "对方拒绝了传送申请");
             say(target, "已拒绝");
         }
+        pushPendingUpdate(target);
     }
     private static void say(ServerPlayer p, String s) { p.sendSystemMessage(Component.literal(s)); }
     private static void travel(ServerPlayer from, ServerPlayer to) {
@@ -179,7 +180,14 @@ final class AtlasServer {
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/flowertravel " + verb + " " + req.token))));
             }
             to.sendSystemMessage(prompt);
+            pushPendingUpdate(to);
             say(p, "已向 " + to.getGameProfile().getName() + " 发出申请");
+            return;
+        }
+        if (action.equals("sync")) {
+            if (tick - reads.getOrDefault(pid, -100) < 10) return;
+            reads.put(pid, tick);
+            sendSync(p);
             return;
         }
         if (a.length != 5 || !a[0].equals("map") || tick - reads.getOrDefault(pid, -100) < 10) return;
@@ -219,6 +227,19 @@ final class AtlasServer {
         }
         long now = System.nanoTime();
         pruneExpired(now);
+        JsonArray pendingList = pendingJsonList(p, now);
+        if (!pendingList.isEmpty()) data.add("pending", pendingList.get(0));
+        data.add("pendingList", pendingList);
+        boolean isOp = p.hasPermissions(2);
+        if (isOp) data.add("config", FlowerConfig.toJson(cfg));
+        data.add("stones", pins); data.add("players", players); data.add("markers", MapMarkers.visible(p, a[1], x, z, r));
+        data.addProperty("more", total > 120); data.addProperty("op", isOp); data.addProperty("dimension", a[1]);
+        ServerPlayNetworking.send(p, new StonePackets.Atlas(data.toString()));
+    }
+    private static JsonArray pendingJsonList(ServerPlayer target, long now) {
+        var server = target.serverLevel().getServer();
+        UUID pid = target.getUUID();
+        JsonArray list = new JsonArray();
         for (var req : requests.values()) {
             if (req.to.equals(pid) && req.expires >= now) {
                 var sender = server.getPlayerList().getPlayer(req.from);
@@ -226,17 +247,116 @@ final class AtlasServer {
                     var pr = new JsonObject();
                     pr.addProperty("token", req.token.toString());
                     pr.addProperty("from", sender.getGameProfile().getName());
+                    pr.addProperty("fromId", sender.getUUID().toString());
                     pr.addProperty("invite", req.invite);
-                    data.add("pending", pr);
-                    break;
+                    pr.addProperty("type", req.invite ? "invite_me" : "come_to_me");
+                    pr.addProperty("remainingSeconds", Math.max(0, (int) ((req.expires - now + 999_999_999L) / 1_000_000_000L)));
+                    list.add(pr);
                 }
             }
         }
-        boolean isOp = p.hasPermissions(2);
-        if (isOp) data.add("config", FlowerConfig.toJson(cfg));
-        data.add("stones", pins); data.add("players", players); data.add("markers", MapMarkers.visible(p, a[1], x, z, r));
-        data.addProperty("more", total > 120); data.addProperty("op", isOp); data.addProperty("dimension", a[1]);
+        return list;
+    }
+    private static void pushPendingUpdate(ServerPlayer target) {
+        if (!ServerPlayNetworking.canSend(target, StonePackets.Atlas.TYPE)) return;
+        long now = System.nanoTime();
+        pruneExpired(now);
+        JsonArray pendingList = pendingJsonList(target, now);
+        var data = new JsonObject();
+        data.addProperty("pendingUpdate", true);
+        if (!pendingList.isEmpty()) data.add("pending", pendingList.get(0));
+        data.add("pendingList", pendingList);
+        ServerPlayNetworking.send(target, new StonePackets.Atlas(data.toString()));
+    }
+    private static void sendSync(ServerPlayer p) {
+        if (!ServerPlayNetworking.canSend(p, StonePackets.Atlas.TYPE)) return;
+        var server = p.serverLevel().getServer();
+        var cfg = FlowerConfig.get();
+        UUID pid = p.getUUID();
+        var db = StoneStorage.get(server);
+        var favs = StoneNetwork.favoriteIds(p);
+        String playerDim = p.serverLevel().dimension().location().toString();
+
+        JsonArray personal = new JsonArray();
+        int count = 0;
+        for (var s : db.personal(pid)) {
+            if (!StoneAccess.allowed(p, s)) continue;
+            if (++count > 300) break;
+            personal.add(stoneEntry(p, s, favs, pid));
+        }
+        JsonArray pub = new JsonArray();
+        count = 0;
+        for (var s : db.publicStones()) {
+            if (s.owner().equals(pid) || !StoneAccess.allowed(p, s)) continue;
+            if (++count > 300) break;
+            pub.add(stoneEntry(p, s, favs, pid));
+        }
+
+        boolean showOthers = cfg.showOtherPlayersOnAtlas || p.hasPermissions(2);
+        JsonArray players = new JsonArray();
+        for (var q : server.getPlayerList().getPlayers()) {
+            if (q != p && (!showOthers || q.isSpectator())) continue;
+            players.add(pin(q.getGameProfile().getName(), q.serverLevel().dimension().location().toString(), q.getBlockX(), q.getBlockZ(), q.getUUID().toString()));
+        }
+
+        var data = new JsonObject();
+        data.addProperty("sync", true);
+        data.addProperty("playerDim", playerDim);
+        data.add("personalStones", personal);
+        data.add("publicStones", pub);
+        data.add("players", players);
+        data.add("markers", MapMarkers.allVisible(p));
+
+        try {
+            var book = TravelBook.get(p);
+            if (book.has("death") && book.get("death").isJsonObject()) data.add("death", book.get("death"));
+        } catch (java.io.IOException | RuntimeException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Failed to read travel book for {}", p.getGameProfile().getName(), e);
+        }
+
+        // Nearest usable magic stone within 8 blocks (prefers owned if tied/present, or closest usable).
+        StoneRegistry.Stone nearestUsable = null;
+        double bestDist = Double.MAX_VALUE;
+        var allVisible = new LinkedHashSet<>(db.personal(pid));
+        allVisible.addAll(db.publicStones());
+        for (var s : allVisible) {
+            var l = s.location();
+            if (!playerDim.equals(l.dimension())) continue;
+            double d = p.distanceToSqr(l.x() + 0.5, l.y() + 0.5, l.z() + 0.5);
+            if (d > 64.0) continue;
+            var pos = new net.minecraft.core.BlockPos(l.x(), l.y(), l.z());
+            if (StoneActions.source(p, pos) == null) continue;
+            if (d < bestDist) {
+                bestDist = d;
+                nearestUsable = s;
+            }
+        }
+        if (nearestUsable != null) {
+            data.add("nearbyStone", stoneEntry(p, nearestUsable, favs, pid));
+        }
+
+        long now = System.nanoTime();
+        pruneExpired(now);
+        JsonArray pendingList = pendingJsonList(p, now);
+        if (!pendingList.isEmpty()) data.add("pending", pendingList.get(0));
+        data.add("pendingList", pendingList);
+
         ServerPlayNetworking.send(p, new StonePackets.Atlas(data.toString()));
+    }
+    private static JsonObject stoneEntry(ServerPlayer p, StoneRegistry.Stone s, Set<String> favs, UUID pid) {
+        var l = s.location();
+        var o = new JsonObject();
+        o.addProperty("id", s.id().toString());
+        o.addProperty("name", s.name());
+        o.addProperty("dim", l.dimension());
+        o.addProperty("x", l.x());
+        o.addProperty("y", l.y());
+        o.addProperty("z", l.z());
+        o.addProperty("fav", favs.contains(s.id().toString()));
+        o.addProperty("shared", s.shared());
+        o.addProperty("mine", s.owner().equals(pid));
+        o.addProperty("status", StoneActions.status(p, s));
+        return o;
     }
     private static JsonObject pin(String name, String dim, int x, int z, String id) {
         var o = new JsonObject();

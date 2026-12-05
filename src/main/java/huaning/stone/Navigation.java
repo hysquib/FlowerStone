@@ -15,6 +15,10 @@ final class Navigation {
     private static Field bossEventsField;
     private static boolean bossFieldChecked;
     static boolean active() { return goal != null; }
+    static String goalDim() { return goal != null ? goal.dim : null; }
+    static int goalX() { return goal != null ? goal.x : 0; }
+    static int goalZ() { return goal != null ? goal.z : 0; }
+    static String goalName() { return goal != null ? goal.name : null; }
     static void start(String dim, int x, int z, String name) { goal = new Goal(dim, x, z, name); }
     static void stop() { goal = null; }
     static String dimName(String dim) {

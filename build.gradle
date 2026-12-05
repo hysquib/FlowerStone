@@ -1,6 +1,6 @@
 plugins { id 'fabric-loom' version '1.7.4'; id 'maven-publish' }
 group = 'huaning'
-version = '0.6.0'
+version = '0.7.0'
 base { archivesName = 'flowerstone' }
 repositories { mavenCentral() }
 dependencies {
@@ -15,7 +15,8 @@ java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_21; targetCom
 tasks.register('registryTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneRegistryTest' }
 tasks.register('persistenceTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'FlowerPersistenceTest' }
 tasks.register('snapshotTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.StoneSnapshotStoreTest'; jvmArgs '-Djava.awt.headless=true' }
-check.dependsOn registryTest, persistenceTest, snapshotTest
+tasks.register('clientStateTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'huaning.stone.ClientStateTest' }
+check.dependsOn registryTest, persistenceTest, snapshotTest, clientStateTest
 
 tasks.register('integrationDevJar', Jar) {
     dependsOn testClasses

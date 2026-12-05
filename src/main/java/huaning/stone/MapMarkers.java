@@ -100,4 +100,37 @@ final class MapMarkers {
         }
         return out;
     }
+    static JsonArray allVisible(ServerPlayer p) {
+        JsonArray out = new JsonArray();
+        String currentDim = p.serverLevel().dimension().location().toString();
+        List<JsonObject> otherDim = new ArrayList<>();
+        try {
+            JsonObject all = load(p.serverLevel().getServer());
+            for (var group : all.entrySet()) {
+                if (!group.getValue().isJsonObject()) continue;
+                boolean mine = group.getKey().equals(p.getUUID().toString());
+                for (var item : group.getValue().getAsJsonObject().entrySet()) {
+                    if (!item.getValue().isJsonObject()) continue;
+                    JsonObject pin = item.getValue().getAsJsonObject();
+                    if (!mine && (!pin.has("shared") || !pin.get("shared").getAsBoolean())) continue;
+                    if (!pin.has("dim") || !pin.has("x") || !pin.has("z")) continue;
+                    JsonObject copy = pin.deepCopy();
+                    copy.addProperty("mine", mine);
+                    if (currentDim.equals(pin.get("dim").getAsString())) {
+                        out.add(copy);
+                        if (out.size() >= 200) return out;
+                    } else {
+                        otherDim.add(copy);
+                    }
+                }
+            }
+            for (var copy : otherDim) {
+                if (out.size() >= 200) break;
+                out.add(copy);
+            }
+        } catch (RuntimeException | IOException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Failed to load map markers", e);
+        }
+        return out;
+    }
 }

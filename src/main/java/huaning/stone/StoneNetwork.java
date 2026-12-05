@@ -83,7 +83,7 @@ final class StoneNetwork {
         root.add("entries", entries(player, stones.subList(from, to), favs));
         ServerPlayNetworking.send(player, new StonePackets.Menu(root.toString()));
     }
-    private static java.util.Set<String> favoriteIds(ServerPlayer player) {
+    static java.util.Set<String> favoriteIds(ServerPlayer player) {
         try {
             var book = TravelBook.get(player);
             if (book.has("favorites") && book.get("favorites").isJsonObject()) {
@@ -94,11 +94,14 @@ final class StoneNetwork {
     }
     private static JsonArray entries(ServerPlayer player, java.util.List<StoneRegistry.Stone> stones, java.util.Set<String> favs) {
         JsonArray values = new JsonArray();
+        UUID pid = player.getUUID();
         for (var stone : stones) {
             JsonObject e = new JsonObject();
             e.addProperty("id", stone.id().toString()); e.addProperty("name", stone.name());
             e.addProperty("world", stone.location().dimension()); e.addProperty("status", StoneActions.status(player, stone));
             e.addProperty("fav", favs.contains(stone.id().toString()));
+            e.addProperty("shared", stone.shared());
+            e.addProperty("mine", stone.owner().equals(pid));
             e.addProperty("x", stone.location().x()); e.addProperty("y", stone.location().y()); e.addProperty("z", stone.location().z());
             values.add(e);
         }
